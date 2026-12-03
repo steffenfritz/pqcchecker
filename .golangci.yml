@@ -1,0 +1,11 @@
+version: "2"
+
+linters:
+  settings:
+    errcheck:
+      exclude-functions:
+        # Usage and error messages to stderr: nothing sensible to do on failure.
+        - fmt.Fprintf
+        # Deferred Close of files opened read-only.
+        - (*os.File).Close
+        - (io/fs.File).Close

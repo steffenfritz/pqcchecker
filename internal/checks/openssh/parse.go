@@ -64,7 +64,7 @@ type fileProblem struct {
 	err  error
 }
 
-var errIncludeDepth = errors.New("Include nested too deeply")
+var errIncludeDepth = errors.New("Include nested too deeply") //nolint:staticcheck // ST1005: "Include" is the sshd_config keyword
 
 const maxIncludeDepth = 16
 

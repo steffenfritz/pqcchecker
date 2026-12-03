@@ -1,2 +1,146 @@
 # pqcchecker
-Check your crypto setups for PQC readiness
+
+[![CI](https://github.com/steffenfritz/pqcchecker/actions/workflows/ci.yml/badge.svg)](https://github.com/steffenfritz/pqcchecker/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/steffenfritz/pqcchecker)](LICENSE)
+[![Go version](https://img.shields.io/github/go-mod/go-version/steffenfritz/pqcchecker)](go.mod)
+
+Check your crypto setups for PQC readiness.
+
+`pqcchecker` inspects the cryptographic configuration of a machine and rates every algorithm it finds for its readiness for post-quantum cryptography (PQC): which key exchanges, ciphers, MACs, signatures and keys are in use, which of them a future quantum computer would break, and what to change. It is a single static binary that runs locally, only reads configuration, and never changes a file.
+
+## Status
+
+Early development, no release yet.
+
+- **Checker:** OpenSSH (`ssh`): server and client algorithms (key exchange, ciphers, MACs, host key and public key signature algorithms), server host keys, the invoking user's public keys and `authorized_keys`.
+- **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
+- **Output:** a text report on the terminal.
+- **Rule database:** version `2026.12.0`. Every rating is derived from the sources listed under [Profiles](#profiles).
+
+Planned: more checkers (TLS libraries and servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
+
+## Install
+
+Requires Go 1.27 or newer.
+
+```sh
+go install github.com/steffenfritz/pqcchecker/cmd/pqcchecker@latest
+```
+
+Or build from a checkout:
+
+```sh
+git clone https://github.com/steffenfritz/pqcchecker.git
+cd pqcchecker
+CGO_ENABLED=0 go build -o pqcchecker ./cmd/pqcchecker
+```
+
+## Usage
+
+```
+pqcchecker [--profile nist|bsi|cnsa2] [--only name[,name...]]
+           [--verbose] [--no-color] [--version]
+```
+
+| Option | Meaning |
+|---|---|
+| `--profile nist\|bsi\|cnsa2` | guidance the ratings follow (default `nist`) |
+| `--only ssh` | run only the named checkers |
+| `--verbose` | also list green findings |
+| `--no-color` | never color the output (also: `NO_COLOR=1`) |
+| `--version` | print the tool and rule database version |
+
+Run it as a normal user to check the SSH client and your own keys. The effective server configuration (`sshd -T`) usually needs root:
+
+```sh
+pqcchecker                  # SSH client, your keys, server if readable
+sudo pqcchecker             # also the effective sshd configuration
+pqcchecker --profile bsi    # rate against BSI TR-02102
+```
+
+Without root, the server check is reported as skipped; this does not change the exit code.
+
+### Example
+
+Shortened output on a macOS client with the OpenSSH defaults:
+
+```
+pqcchecker dev, rules 2026.12.0, profile nist, darwin
+
+ssh
++--------+-----------+-------------------------------+-------------------------------------------+------+
+| RATING | COMPONENT | ALGORITHM                     | WHERE                                     | HINT |
++--------+-----------+-------------------------------+-------------------------------------------+------+
+| RED    | mac       | umac-64-etm@openssh.com       | client MACs (built-in default)            | [1]  |
+| RED    | mac       | hmac-sha1                     | client MACs (built-in default)            | [2]  |
++--------+-----------+-------------------------------+-------------------------------------------+------+
+| YELLOW | kex       | sntrup761x25519-sha512        | client KexAlgorithms (built-in default)   | [3]  |
+| YELLOW | kex       | curve25519-sha256             | client KexAlgorithms (built-in default)   | [4]  |
+| YELLOW | cipher    | chacha20-poly1305@openssh.com | client Ciphers (built-in default)         | [5]  |
+| YELLOW | key       | ssh-ed25519 256 bit           | /home/user/.ssh/id_ed25519.pub user key   | [6]  |
++--------+-----------+-------------------------------+-------------------------------------------+------+
+| GREEN  | kex       |                               | client: post-quantum key exchange offered |      |
++--------+-----------+-------------------------------+-------------------------------------------+------+
+[1] Prefer hmac-sha2-512-etm@openssh.com.
+[2] Remove hmac-sha1 from MACs.
+[3] sntrup761 is a post-quantum hybrid, but neither NIST, BSI nor CNSA 2.0 approves it. Prefer mlkem768x25519-sha256 (OpenSSH >= 9.9).
+[4] Put mlkem768x25519-sha256 first in KexAlgorithms (OpenSSH >= 9.9), or remove the KexAlgorithms line to use the default of current OpenSSH.
+[5] ChaCha20-Poly1305 is approved by neither NIST, BSI nor CNSA 2.0. Prefer aes256-gcm@openssh.com.
+[6] Not quantum-resistant. Plan the migration to post-quantum signatures (e.g. ssh-mldsa44-ed25519 host and user keys where clients support them).
+
+summary: 11 green, 75 yellow, 4 red, 7 info, 1 skipped, 0 not found, 0 failed
+```
+
+Findings are grouped by rating, red first, and each hint is printed once below the table. Green findings are listed only with `--verbose`, except summaries.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | all findings green |
+| 1 | at least one yellow finding |
+| 2 | at least one red finding |
+| 3 | invalid options, unusable rule database, or a checker failed |
+
+Skipped checks (e.g. missing root rights) and software that is not installed do not change the exit code.
+
+## Ratings
+
+A rating says whether an algorithm conforms to the guidance of the selected profile, so the same algorithm can be rated differently per profile.
+
+| Rating | Meaning |
+|---|---|
+| 🟢 green | meets the profile's long-term requirement (e.g. hybrid ML-KEM key exchange, AES-256) |
+| 🟡 yellow | accepted today, but not quantum-resistant or not the profile's long-term choice |
+| 🔴 red | weak or deprecated, or below the profile's classical minimum (key size, curve) |
+| ⚪ info | not rated or not determinable |
+
+### Profiles
+
+| Profile | Based on |
+|---|---|
+| `nist` (default) | NIST IR 8547 (final, October 2026), NIST SP 800-131A Rev. 2 |
+| `bsi` | BSI TR-02102-1 and TR-02102-4 (version 2026-01) |
+| `cnsa2` | NSA CNSA 2.0 advisory (2022) and CNSA 2.0 FAQ (Ver. 2.2, October 2026) |
+
+Examples: AES-128 is green under `nist` and `bsi`, but yellow under `cnsa2`, which requires AES-256. RSA-2048 keys are yellow under `nist`, but red under `bsi` (minimum 3000 bits) and `cnsa2` (minimum 3072 bits).
+
+## What it does not do
+
+- It never modifies inspected files and never opens a network connection.
+- It never outputs private keys, passphrases or other secrets; it reports key type, size and path only.
+- It does not use an LLM at runtime. All ratings come from the embedded rule database (`internal/rules/rules.json`).
+
+## Development
+
+```sh
+go vet ./...
+go test ./...
+golangci-lint run ./...
+```
+
+CI runs these on every push and pull request, plus a build for all eight target platforms; lint findings appear as annotations on the changed lines of a pull request. The design and rating model are in [docs/DESIGN.md](docs/DESIGN.md).
+
+## License
+
+[MIT](LICENSE)
