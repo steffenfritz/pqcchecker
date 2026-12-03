@@ -1,0 +1,173 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "rules_version": "0.0.0-seed",
+    "published": "2026-12-03",
+    "sources": {
+      "fips203": "NIST FIPS 203 (ML-KEM) [seed entry, unverified]",
+      "sp800-131a": "NIST SP 800-131A [seed entry, unverified]",
+      "ir8547": "NIST IR 8547, Transition to PQC Standards [seed entry, unverified]",
+      "bsi-tr-02102": "BSI TR-02102 [seed entry, unverified]",
+      "cnsa2": "NSA CNSA 2.0 [seed entry, unverified]"
+    }
+  },
+  "algorithms": [
+    {
+      "id": "mlkem768-x25519",
+      "component": "kex",
+      "pq": true,
+      "hybrid": true,
+      "names": {
+        "ssh-kex": [
+          "mlkem768x25519-sha256"
+        ],
+        "tls-group": [
+          "X25519MLKEM768"
+        ]
+      },
+      "rating": {
+        "nist": "green",
+        "bsi": "green",
+        "cnsa2": "yellow"
+      },
+      "hint": "kex-mlkem1024",
+      "sources": [
+        "fips203",
+        "bsi-tr-02102",
+        "cnsa2"
+      ]
+    },
+    {
+      "id": "rsa-key",
+      "component": "key",
+      "names": {
+        "ssh-key": [
+          "ssh-rsa"
+        ],
+        "x509-key": [
+          "rsaEncryption"
+        ],
+        "gpg-key": [
+          "rsa"
+        ]
+      },
+      "rating_by_keysize": [
+        {
+          "min": 0,
+          "max": 2047,
+          "rating": "red",
+          "hint": "rsa-small"
+        },
+        {
+          "min": 2048,
+          "max": 3071,
+          "rating": "yellow",
+          "hint": "rsa-small"
+        },
+        {
+          "min": 3072,
+          "rating": "yellow",
+          "hint": "sig-migrate-mldsa"
+        }
+      ],
+      "sources": [
+        "sp800-131a",
+        "ir8547"
+      ]
+    },
+    {
+      "id": "rsa-sha2-sig",
+      "component": "signature",
+      "names": {
+        "ssh-sig": [
+          "rsa-sha2-256",
+          "rsa-sha2-512"
+        ],
+        "x509-sig": [
+          "sha256WithRSAEncryption"
+        ]
+      },
+      "rating_by_keysize": [
+        {
+          "min": 0,
+          "max": 2047,
+          "rating": "red",
+          "hint": "rsa-small"
+        },
+        {
+          "min": 2048,
+          "max": 3071,
+          "rating": "yellow",
+          "hint": "rsa-small"
+        },
+        {
+          "min": 3072,
+          "rating": "yellow",
+          "hint": "sig-migrate-mldsa"
+        }
+      ],
+      "sources": [
+        "sp800-131a",
+        "ir8547"
+      ]
+    },
+    {
+      "id": "rsa-sha1-sig",
+      "component": "signature",
+      "names": {
+        "ssh-sig": [
+          "ssh-rsa"
+        ],
+        "x509-sig": [
+          "sha1WithRSAEncryption"
+        ]
+      },
+      "rating": "red",
+      "hint": "drop-sha1",
+      "sources": [
+        "sp800-131a"
+      ]
+    },
+    {
+      "id": "hmac-sha1",
+      "component": "mac",
+      "names": {
+        "ssh-mac": [
+          "hmac-sha1"
+        ]
+      },
+      "rating": "red",
+      "hint": "drop-sha1",
+      "sources": [
+        "sp800-131a"
+      ]
+    }
+  ],
+  "software": [
+    {
+      "id": "openssh",
+      "features": [
+        {
+          "feature": "mlkem768-x25519",
+          "min_version": "9.9"
+        }
+      ]
+    }
+  ],
+  "hints": {
+    "kex-mlkem1024": {
+      "default": "Hybrid ML-KEM-768 is in use. CNSA 2.0 requires ML-KEM-1024."
+    },
+    "rsa-small": {
+      "default": "Use at least 3072-bit keys now and plan the migration to ML-DSA."
+    },
+    "sig-migrate-mldsa": {
+      "default": "RSA is not quantum-resistant. Plan the migration to ML-DSA."
+    },
+    "drop-sha1": {
+      "default": "Remove SHA-1 based algorithms.",
+      "ssh-mac": "Remove hmac-sha1 from MACs.",
+      "ssh-sig": "Remove ssh-rsa from HostKeyAlgorithms and PubkeyAcceptedAlgorithms; use rsa-sha2-512 or a non-RSA key."
+    }
+  }
+}

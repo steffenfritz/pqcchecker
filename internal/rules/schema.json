@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/steffenfritz/pqcchecker/internal/rules/schema.json",
+  "title": "pqcchecker rule database",
+  "description": "Structure only. Consistency rules (unique IDs, contiguous key-size ranges, references) are enforced by the loader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["meta", "algorithms", "hints"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "rules_version", "sources"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "rules_version": { "type": "string", "minLength": 1 },
+        "published": { "type": "string", "format": "date" },
+        "sources": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "algorithms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "component", "names", "sources"],
+        "oneOf": [
+          { "required": ["rating"], "not": { "required": ["rating_by_keysize"] } },
+          { "required": ["rating_by_keysize"], "not": { "required": ["rating"] } }
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "component": { "enum": ["kex", "signature", "cipher", "mac", "hash", "key"] },
+          "pq": { "type": "boolean" },
+          "hybrid": { "type": "boolean" },
+          "names": {
+            "type": "object",
+            "propertyNames": { "$ref": "#/$defs/context" },
+            "additionalProperties": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          },
+          "rating": { "$ref": "#/$defs/rating" },
+          "rating_by_keysize": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["min", "rating"],
+              "properties": {
+                "min": { "type": "integer", "minimum": 0 },
+                "max": { "type": "integer", "minimum": 0 },
+                "rating": { "$ref": "#/$defs/rating" },
+                "hint": { "type": "string" }
+              }
+            }
+          },
+          "hint": { "type": "string" },
+          "sources": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "software": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["feature", "min_version"],
+              "properties": {
+                "feature": { "type": "string" },
+                "min_version": { "type": "string" }
+              }
+            }
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from_version", "setting", "value"],
+              "properties": {
+                "from_version": { "type": "string" },
+                "setting": { "type": "string" },
+                "value": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "hints": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": { "anyOf": [{ "const": "default" }, { "$ref": "#/$defs/context" }] },
+        "additionalProperties": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "context": {
+      "enum": ["ssh-kex", "ssh-sig", "ssh-key", "ssh-cipher", "ssh-mac", "tls-group", "tls-sigalg", "tls-cipher", "x509-sig", "x509-key", "gpg-key"]
+    },
+    "ratingValue": { "enum": ["green", "yellow", "red", "info"] },
+    "rating": {
+      "oneOf": [
+        { "$ref": "#/$defs/ratingValue" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nist"],
+          "properties": {
+            "nist": { "$ref": "#/$defs/ratingValue" },
+            "bsi": { "$ref": "#/$defs/ratingValue" },
+            "cnsa2": { "$ref": "#/$defs/ratingValue" }
+          }
+        }
+      ]
+    }
+  }
+}
