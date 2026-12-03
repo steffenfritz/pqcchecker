@@ -36,3 +36,10 @@ go.work.sum
 # Local AI assistant instructions (not published)
 CLAUDE.md
 CLAUDE.local.md
+
+# macOS
+.DS_Store
+
+# Built binary (go build in the repo root or in cmd/pqcchecker)
+/pqcchecker
+/cmd/pqcchecker/pqcchecker
