@@ -1,17 +1,17 @@
 {
   "meta": {
     "schema_version": 1,
-    "rules_version": "0.0.0-seed",
+    "rules_version": "2026.12.0",
     "published": "2026-12-03",
     "sources": {
-      "fips203": "NIST FIPS 203 (ML-KEM) [seed entry, unverified]",
-      "sp800-131a": "NIST SP 800-131A [seed entry, unverified]",
-      "ir8547": "NIST IR 8547, Transition to PQC Standards [seed entry, unverified]",
-      "bsi-tr-02102": "BSI TR-02102 [seed entry, unverified]",
-      "cnsa2": "NSA CNSA 2.0 [seed entry, unverified]",
-      "fips204": "NIST FIPS 204 (ML-DSA) [seed entry, unverified]",
-      "rfc9142": "RFC 9142, Key Exchange Method Updates and Recommendations for SSH [seed entry, unverified]",
-      "openssh": "OpenSSH release notes, https://www.openssh.com/releasenotes.html [seed entry, unverified]"
+      "ir8547": "NIST IR 8547 (Final), Transition to Post-Quantum Cryptography Standards, October 2026, https://doi.org/10.6028/NIST.IR.8547",
+      "sp800-131a": "NIST SP 800-131A Rev. 2, Transitioning the Use of Cryptographic Algorithms and Key Lengths, March 2019, https://doi.org/10.6028/NIST.SP.800-131Ar2",
+      "bsi-tr-02102-1": "BSI TR-02102-1, Cryptographic Mechanisms: Recommendations and Key Lengths, Version 2026-01, https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf",
+      "bsi-tr-02102-4": "BSI TR-02102-4, Cryptographic Mechanisms: Use of Secure Shell (SSH), Version 2026-01, https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-4.pdf",
+      "cnsa2": "NSA, Announcing the Commercial National Security Algorithm Suite 2.0, PP-22-1338, September 2022 Ver. 1.0, https://media.defense.gov/2022/Sep/07/2003071834/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF",
+      "cnsa2-faq": "NSA, CNSA Suite 2.0 and Quantum Computing FAQ, PP-26-3194, October 2026 Ver. 2.2, https://www.nsa.gov/Cybersecurity/",
+      "rfc9142": "RFC 9142, Key Exchange (KEX) Method Updates and Recommendations for Secure Shell (SSH), January 2022, https://www.rfc-editor.org/rfc/rfc9142",
+      "openssh": "OpenSSH release notes 6.7, 7.2, 7.4, 8.5, 8.8, 9.0, 9.9, 10.0 and 10.6, https://www.openssh.org/releasenotes.html"
     }
   },
   "algorithms": [
@@ -35,9 +35,9 @@
       },
       "hint": "kex-mlkem1024",
       "sources": [
-        "fips203",
-        "bsi-tr-02102",
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-1",
+        "cnsa2-faq"
       ]
     },
     {
@@ -57,8 +57,10 @@
       },
       "hint": "kex-mlkem1024",
       "sources": [
-        "fips203",
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-1",
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
       ]
     },
     {
@@ -72,15 +74,13 @@
           "sntrup761x25519-sha512@openssh.com"
         ]
       },
-      "rating": {
-        "nist": "green",
-        "bsi": "green",
-        "cnsa2": "yellow"
-      },
+      "rating": "yellow",
       "hint": "kex-prefer-mlkem",
       "sources": [
-        "openssh",
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-1",
+        "cnsa2-faq",
+        "openssh"
       ]
     },
     {
@@ -92,19 +92,43 @@
           "curve25519-sha256@libssh.org"
         ]
       },
-      "rating": "yellow",
+      "rating": {
+        "nist": "yellow",
+        "bsi": "yellow",
+        "cnsa2": "red"
+      },
       "hint": "ssh-kex-add-pq",
       "sources": [
         "ir8547",
-        "rfc9142"
+        "bsi-tr-02102-1",
+        "cnsa2-faq"
       ]
     },
     {
-      "id": "ecdh-nist",
+      "id": "ecdh-p256",
       "component": "kex",
       "names": {
         "ssh-kex": [
-          "ecdh-sha2-nistp256",
+          "ecdh-sha2-nistp256"
+        ]
+      },
+      "rating": {
+        "nist": "yellow",
+        "bsi": "yellow",
+        "cnsa2": "red"
+      },
+      "hint": "ssh-kex-add-pq",
+      "sources": [
+        "ir8547",
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
+      ]
+    },
+    {
+      "id": "ecdh-p384-p521",
+      "component": "kex",
+      "names": {
+        "ssh-kex": [
           "ecdh-sha2-nistp384",
           "ecdh-sha2-nistp521"
         ]
@@ -113,15 +137,36 @@
       "hint": "ssh-kex-add-pq",
       "sources": [
         "ir8547",
-        "rfc9142"
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
       ]
     },
     {
-      "id": "dh-sha2",
+      "id": "dh-2048-sha256",
       "component": "kex",
       "names": {
         "ssh-kex": [
-          "diffie-hellman-group14-sha256",
+          "diffie-hellman-group14-sha256"
+        ]
+      },
+      "rating": {
+        "nist": "yellow",
+        "bsi": "red",
+        "cnsa2": "red"
+      },
+      "hint": "kex-dh-min",
+      "sources": [
+        "ir8547",
+        "bsi-tr-02102-1",
+        "cnsa2-faq",
+        "cnsa2"
+      ]
+    },
+    {
+      "id": "dh-large-sha2",
+      "component": "kex",
+      "names": {
+        "ssh-kex": [
           "diffie-hellman-group16-sha512",
           "diffie-hellman-group18-sha512",
           "diffie-hellman-group-exchange-sha256"
@@ -131,7 +176,8 @@
       "hint": "ssh-kex-add-pq",
       "sources": [
         "ir8547",
-        "rfc9142"
+        "bsi-tr-02102-4",
+        "cnsa2"
       ]
     },
     {
@@ -147,7 +193,8 @@
       "rating": "red",
       "hint": "ssh-kex-drop-weak",
       "sources": [
-        "sp800-131a",
+        "ir8547",
+        "bsi-tr-02102-1",
         "rfc9142"
       ]
     },
@@ -162,7 +209,9 @@
       },
       "rating": "green",
       "sources": [
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
       ]
     },
     {
@@ -173,15 +222,12 @@
           "chacha20-poly1305@openssh.com"
         ]
       },
-      "rating": {
-        "nist": "green",
-        "bsi": "green",
-        "cnsa2": "yellow"
-      },
-      "hint": "cipher-aes256",
+      "rating": "yellow",
+      "hint": "cipher-chacha",
       "sources": [
-        "openssh",
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
       ]
     },
     {
@@ -194,10 +240,16 @@
           "aes128-gcm@openssh.com"
         ]
       },
-      "rating": "yellow",
+      "rating": {
+        "nist": "green",
+        "bsi": "green",
+        "cnsa2": "yellow"
+      },
       "hint": "cipher-aes256",
       "sources": [
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
       ]
     },
     {
@@ -214,8 +266,9 @@
       "rating": "red",
       "hint": "cipher-drop-cbc",
       "sources": [
+        "openssh",
         "sp800-131a",
-        "openssh"
+        "bsi-tr-02102-4"
       ]
     },
     {
@@ -229,16 +282,37 @@
       },
       "rating": "green",
       "sources": [
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
       ]
     },
     {
-      "id": "mac-sha256-umac128",
+      "id": "hmac-sha2-256",
       "component": "mac",
       "names": {
         "ssh-mac": [
           "hmac-sha2-256",
-          "hmac-sha2-256-etm@openssh.com",
+          "hmac-sha2-256-etm@openssh.com"
+        ]
+      },
+      "rating": {
+        "nist": "green",
+        "bsi": "green",
+        "cnsa2": "yellow"
+      },
+      "hint": "mac-sha512",
+      "sources": [
+        "ir8547",
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
+      ]
+    },
+    {
+      "id": "umac-128",
+      "component": "mac",
+      "names": {
+        "ssh-mac": [
           "umac-128@openssh.com",
           "umac-128-etm@openssh.com"
         ]
@@ -246,7 +320,8 @@
       "rating": "yellow",
       "hint": "mac-sha512",
       "sources": [
-        "cnsa2"
+        "bsi-tr-02102-4",
+        "cnsa2-faq"
       ]
     },
     {
@@ -263,7 +338,8 @@
       "rating": "red",
       "hint": "drop-sha1",
       "sources": [
-        "sp800-131a"
+        "ir8547",
+        "bsi-tr-02102-1"
       ]
     },
     {
@@ -282,7 +358,8 @@
       "rating": "red",
       "hint": "mac-sha512",
       "sources": [
-        "sp800-131a"
+        "openssh",
+        "bsi-tr-02102-1"
       ]
     },
     {
@@ -303,36 +380,58 @@
       },
       "hint": "mldsa-level",
       "sources": [
-        "fips204",
-        "bsi-tr-02102",
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-1",
+        "cnsa2-faq",
+        "openssh"
       ]
     },
     {
-      "id": "classical-sig",
+      "id": "ed25519-p256-sig",
       "component": "signature",
       "names": {
         "ssh-sig": [
           "ssh-ed25519",
           "sk-ssh-ed25519@openssh.com",
           "ecdsa-sha2-nistp256",
-          "ecdsa-sha2-nistp384",
-          "ecdsa-sha2-nistp521",
           "sk-ecdsa-sha2-nistp256@openssh.com",
           "ssh-ed25519-cert-v01@openssh.com",
           "sk-ssh-ed25519-cert-v01@openssh.com",
           "ecdsa-sha2-nistp256-cert-v01@openssh.com",
-          "ecdsa-sha2-nistp384-cert-v01@openssh.com",
-          "ecdsa-sha2-nistp521-cert-v01@openssh.com",
           "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",
           "webauthn-sk-ecdsa-sha2-nistp256@openssh.com",
           "webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
         ]
       },
+      "rating": {
+        "nist": "yellow",
+        "bsi": "yellow",
+        "cnsa2": "red"
+      },
+      "hint": "ssh-sig-migrate-pq",
+      "sources": [
+        "ir8547",
+        "cnsa2-faq",
+        "bsi-tr-02102-4"
+      ]
+    },
+    {
+      "id": "ecdsa-p384-p521-sig",
+      "component": "signature",
+      "names": {
+        "ssh-sig": [
+          "ecdsa-sha2-nistp384",
+          "ecdsa-sha2-nistp521",
+          "ecdsa-sha2-nistp384-cert-v01@openssh.com",
+          "ecdsa-sha2-nistp521-cert-v01@openssh.com"
+        ]
+      },
       "rating": "yellow",
       "hint": "ssh-sig-migrate-pq",
       "sources": [
-        "ir8547"
+        "ir8547",
+        "cnsa2-faq",
+        "bsi-tr-02102-4"
       ]
     },
     {
@@ -370,7 +469,8 @@
       "rating": "red",
       "hint": "drop-sha1",
       "sources": [
-        "sp800-131a"
+        "sp800-131a",
+        "openssh"
       ]
     },
     {
@@ -413,8 +513,22 @@
         },
         {
           "min": 2048,
+          "max": 2999,
+          "rating": {
+            "nist": "yellow",
+            "bsi": "red",
+            "cnsa2": "red"
+          },
+          "hint": "rsa-small"
+        },
+        {
+          "min": 3000,
           "max": 3071,
-          "rating": "yellow",
+          "rating": {
+            "nist": "yellow",
+            "bsi": "yellow",
+            "cnsa2": "red"
+          },
           "hint": "rsa-small"
         },
         {
@@ -425,7 +539,9 @@
       ],
       "sources": [
         "sp800-131a",
-        "ir8547"
+        "ir8547",
+        "bsi-tr-02102-1",
+        "cnsa2-faq"
       ]
     },
     {
@@ -446,34 +562,54 @@
       },
       "hint": "mldsa-level",
       "sources": [
-        "fips204",
-        "bsi-tr-02102",
-        "cnsa2"
+        "ir8547",
+        "bsi-tr-02102-1",
+        "cnsa2-faq",
+        "openssh"
       ]
     },
     {
-      "id": "classical-key",
+      "id": "ed25519-p256-key",
       "component": "key",
       "names": {
         "ssh-key": [
           "ssh-ed25519",
           "sk-ssh-ed25519@openssh.com",
           "ecdsa-sha2-nistp256",
-          "ecdsa-sha2-nistp384",
-          "ecdsa-sha2-nistp521",
           "sk-ecdsa-sha2-nistp256@openssh.com",
           "ssh-ed25519-cert-v01@openssh.com",
           "sk-ssh-ed25519-cert-v01@openssh.com",
           "ecdsa-sha2-nistp256-cert-v01@openssh.com",
-          "ecdsa-sha2-nistp384-cert-v01@openssh.com",
-          "ecdsa-sha2-nistp521-cert-v01@openssh.com",
           "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
+        ]
+      },
+      "rating": {
+        "nist": "yellow",
+        "bsi": "yellow",
+        "cnsa2": "red"
+      },
+      "hint": "ssh-sig-migrate-pq",
+      "sources": [
+        "ir8547",
+        "cnsa2-faq"
+      ]
+    },
+    {
+      "id": "ecdsa-p384-p521-key",
+      "component": "key",
+      "names": {
+        "ssh-key": [
+          "ecdsa-sha2-nistp384",
+          "ecdsa-sha2-nistp521",
+          "ecdsa-sha2-nistp384-cert-v01@openssh.com",
+          "ecdsa-sha2-nistp521-cert-v01@openssh.com"
         ]
       },
       "rating": "yellow",
       "hint": "ssh-sig-migrate-pq",
       "sources": [
-        "ir8547"
+        "ir8547",
+        "cnsa2-faq"
       ]
     },
     {
@@ -513,7 +649,7 @@
       "default": "Hybrid ML-KEM-768 is in use. CNSA 2.0 requires ML-KEM-1024."
     },
     "rsa-small": {
-      "default": "Use at least 3072-bit keys now and plan the migration to ML-DSA."
+      "default": "Use at least 3072-bit keys (BSI: 3000, CNSA 2.0: 3072) and plan the migration to ML-DSA."
     },
     "sig-migrate-mldsa": {
       "default": "RSA is not quantum-resistant. Plan the migration to ML-DSA."
@@ -528,7 +664,7 @@
       "ssh-kex": "Put mlkem768x25519-sha256 first in KexAlgorithms (OpenSSH >= 9.9), or remove the KexAlgorithms line to use the default of current OpenSSH."
     },
     "kex-prefer-mlkem": {
-      "default": "sntrup761 is a hybrid post-quantum key exchange but not a NIST standard. Prefer mlkem768x25519-sha256 where available."
+      "default": "sntrup761 is a post-quantum hybrid, but neither NIST, BSI nor CNSA 2.0 approves it. Prefer mlkem768x25519-sha256 (OpenSSH >= 9.9)."
     },
     "ssh-kex-drop-weak": {
       "default": "Remove SHA-1 and 1024-bit Diffie-Hellman methods from KexAlgorithms."
@@ -550,6 +686,12 @@
     },
     "drop-dsa": {
       "default": "Remove DSA keys and ssh-dss. Current OpenSSH no longer supports DSA."
+    },
+    "cipher-chacha": {
+      "default": "ChaCha20-Poly1305 is approved by neither NIST, BSI nor CNSA 2.0. Prefer aes256-gcm@openssh.com."
+    },
+    "kex-dh-min": {
+      "default": "BSI requires Diffie-Hellman moduli of at least 3000 bits and CNSA 2.0 at least 3072 bits. Use diffie-hellman-group16-sha512 or a hybrid ML-KEM method."
     }
   }
 }

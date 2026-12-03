@@ -169,8 +169,13 @@ func TestEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if db.Meta.RulesVersion == "" {
-		t.Error("empty rules_version")
+	if v := db.Meta.RulesVersion; v == "" || strings.HasSuffix(v, "-seed") {
+		t.Errorf("rules_version %q: empty or an unverified seed", v)
+	}
+	for id, text := range db.Meta.Sources {
+		if strings.Contains(text, "unverified") || !strings.Contains(text, "https://") {
+			t.Errorf("source %s is not named precisely: %q", id, text)
+		}
 	}
 	tests := []struct {
 		ctx     Context
@@ -388,27 +393,41 @@ func TestOpenSSHRatings(t *testing.T) {
 		nist, bsi, cnsa2 Rating
 		pq               bool
 	}{
+		// One row per entry (design D7 of change verify-rule-database) plus the spec scenarios.
 		{SSHKex, "mlkem768x25519-sha256", 0, Green, Green, Yellow, true},
 		{SSHKex, "mlkem768nistp256-sha256", 0, Green, Green, Yellow, true},
-		{SSHKex, "sntrup761x25519-sha512@openssh.com", 0, Green, Green, Yellow, true},
-		{SSHKex, "curve25519-sha256", 0, Yellow, Yellow, Yellow, false},
+		{SSHKex, "sntrup761x25519-sha512", 0, Yellow, Yellow, Yellow, true},
+		{SSHKex, "sntrup761x25519-sha512@openssh.com", 0, Yellow, Yellow, Yellow, true},
+		{SSHKex, "curve25519-sha256", 0, Yellow, Yellow, Red, false},
+		{SSHKex, "ecdh-sha2-nistp256", 0, Yellow, Yellow, Red, false},
+		{SSHKex, "ecdh-sha2-nistp384", 0, Yellow, Yellow, Yellow, false},
+		{SSHKex, "diffie-hellman-group14-sha256", 0, Yellow, Red, Red, false},
+		{SSHKex, "diffie-hellman-group16-sha512", 0, Yellow, Yellow, Yellow, false},
 		{SSHKex, "diffie-hellman-group14-sha1", 0, Red, Red, Red, false},
 		{SSHCipher, "aes256-gcm@openssh.com", 0, Green, Green, Green, false},
-		{SSHCipher, "chacha20-poly1305@openssh.com", 0, Green, Green, Yellow, false},
-		{SSHCipher, "aes128-ctr", 0, Yellow, Yellow, Yellow, false},
+		{SSHCipher, "aes128-ctr", 0, Green, Green, Yellow, false},
+		{SSHCipher, "chacha20-poly1305@openssh.com", 0, Yellow, Yellow, Yellow, false},
+		{SSHCipher, "aes256-cbc", 0, Red, Red, Red, false},
 		{SSHCipher, "3des-cbc", 0, Red, Red, Red, false},
 		{SSHMAC, "hmac-sha2-512-etm@openssh.com", 0, Green, Green, Green, false},
+		{SSHMAC, "hmac-sha2-256-etm@openssh.com", 0, Green, Green, Yellow, false},
 		{SSHMAC, "umac-128-etm@openssh.com", 0, Yellow, Yellow, Yellow, false},
+		{SSHMAC, "hmac-sha1", 0, Red, Red, Red, false},
 		{SSHMAC, "umac-64@openssh.com", 0, Red, Red, Red, false},
 		{SSHSig, "ssh-mldsa44-ed25519", 0, Green, Yellow, Yellow, true},
+		{SSHSig, "ssh-ed25519", 0, Yellow, Yellow, Red, false},
+		{SSHSig, "ecdsa-sha2-nistp256-cert-v01@openssh.com", 0, Yellow, Yellow, Red, false},
+		{SSHSig, "ecdsa-sha2-nistp384", 0, Yellow, Yellow, Yellow, false},
 		{SSHSig, "rsa-sha2-512", 0, Yellow, Yellow, Yellow, false},
-		{SSHSig, "ssh-ed25519-cert-v01@openssh.com", 0, Yellow, Yellow, Yellow, false},
 		{SSHSig, "ssh-rsa", 0, Red, Red, Red, false},
 		{SSHSig, "ssh-dss", 0, Red, Red, Red, false},
 		{SSHKey, "ssh-rsa", 1024, Red, Red, Red, false},
+		{SSHKey, "ssh-rsa", 2048, Yellow, Red, Red, false},
+		{SSHKey, "ssh-rsa", 3000, Yellow, Yellow, Red, false},
 		{SSHKey, "ssh-rsa", 3072, Yellow, Yellow, Yellow, false},
-		{SSHKey, "ssh-ed25519", 256, Yellow, Yellow, Yellow, false},
 		{SSHKey, "ssh-mldsa44-ed25519", 0, Green, Yellow, Yellow, true},
+		{SSHKey, "ssh-ed25519", 256, Yellow, Yellow, Red, false},
+		{SSHKey, "ecdsa-sha2-nistp521", 521, Yellow, Yellow, Yellow, false},
 		{SSHKey, "ssh-dss", 1024, Red, Red, Red, false},
 	}
 	for _, tt := range tests {
