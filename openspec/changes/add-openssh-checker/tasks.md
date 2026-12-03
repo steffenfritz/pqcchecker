@@ -30,6 +30,12 @@
 - [x] 5.2 Run the checker against the development machine's real OpenSSH through a temporary test (not committed) and compare its algorithm list with `ssh -G`. Verify that every listed name appears with a non-`info` rating.
 - [x] 5.3 Run `openspec validate add-openssh-checker --strict`. Verify that it passes.
 
+## 6. Review fixes
+
+- [x] 6.1 Treat algorithms in an effective list as supported; use `ssh -Q` only in the fallback, with `-Q key` plus `-Q sig` for signature keywords on old OpenSSH. Verify with `TestSupportedOnOldOpenSSH` and the updated fallback test.
+- [x] 6.2 Read every file through `readFile` (regular file, at most 1 MiB). Verify with `TestSpecialFiles` (FIFO include, FIFO `authorized_keys`, oversized `.pub`).
+- [x] 6.3 Replace `slicesAnyPQ` with `slices.ContainsFunc`. Verify with `go test ./...`.
+
 ## Workflow follow-up
 
 - Update `docs/DESIGN.md` "Checks" with the decisions on root fallback and user scope.

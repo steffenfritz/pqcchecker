@@ -3,8 +3,10 @@ package openssh
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/steffenfritz/pqcchecker/internal/checks"
@@ -65,8 +67,9 @@ func TestServerAndClientAlgorithms(t *testing.T) {
 			if mlkem.Rating != tt.mlkem || mlkem.Component != rules.Kex || mlkem.Effective != checks.Yes {
 				t.Errorf("mlkem: %+v", mlkem)
 			}
-			// Default list, and the fake ssh -Q does not list it.
-			if mlkem.Configured != checks.No || mlkem.Supported != checks.No || !strings.Contains(mlkem.Reason, "built-in default") {
+			// Default list. The fake ssh -Q does not list it, but being in the
+			// effective list means it is supported.
+			if mlkem.Configured != checks.No || mlkem.Supported != checks.Yes || !strings.Contains(mlkem.Reason, "built-in default") {
 				t.Errorf("mlkem state: %+v", mlkem)
 			}
 			if c := one(t, fs, "server KexAlgorithms", "curve25519-sha256"); c.Rating != rules.Yellow || c.Supported != checks.Yes {
@@ -104,9 +107,9 @@ func TestFallbackWithoutRoot(t *testing.T) {
 	if !hasOutcome(fs, checks.Skipped, sshdBin) {
 		t.Errorf("no skipped finding for sshd -T:\n%s", dump(fs))
 	}
-	for _, name := range []string{"mlkem768x25519-sha256", "curve25519-sha256"} {
+	for name, supported := range map[string]checks.Tristate{"mlkem768x25519-sha256": checks.No, "curve25519-sha256": checks.Yes} {
 		f := one(t, fs, "server KexAlgorithms", name)
-		if f.Configured != checks.Yes || f.Effective != checks.Unknown || f.Path != "/etc/ssh/sshd_config" {
+		if f.Configured != checks.Yes || f.Effective != checks.Unknown || f.Path != "/etc/ssh/sshd_config" || f.Supported != supported {
 			t.Errorf("%s: %+v", name, f)
 		}
 	}
@@ -238,8 +241,8 @@ func TestMissingAndFailing(t *testing.T) {
 		if len(find(fs, "OpenSSH client (ssh) not found", "")) != 1 {
 			t.Errorf("want not_found for ssh:\n%s", dump(fs))
 		}
-		// Without ssh -Q, support is unknown.
-		if f := one(t, fs, "server KexAlgorithms", "curve25519-sha256"); f.Supported != checks.Unknown {
+		// Without ssh -Q, an effective algorithm is still known to be supported.
+		if f := one(t, fs, "server KexAlgorithms", "curve25519-sha256"); f.Supported != checks.Yes {
 			t.Errorf("supported: %+v", f)
 		}
 	})
@@ -278,5 +281,55 @@ func TestRegistry(t *testing.T) {
 	fs := reg.Run(context.Background(), db, rules.NIST, "openbsd")
 	if len(fs) == 0 || fs[0].Checker != "ssh" {
 		t.Errorf("got %v", fs)
+	}
+}
+
+func TestSupportedOnOldOpenSSH(t *testing.T) {
+	// Old OpenSSH rejects keyword queries; -Q key lacks rsa-sha2-*, -Q sig has it.
+	run := fakeRun{
+		sshdBin + " -T":    {err: errExit},
+		sshBin + " -Q kex": {out: "curve25519-sha256\n"}, sshBin + " -Q cipher": {out: "aes256-ctr\n"},
+		sshBin + " -Q mac": {out: "hmac-sha2-512\n"}, sshBin + " -Q key": {out: "ssh-ed25519\n"},
+		sshBin + " -Q sig": {out: "rsa-sha2-512\n"},
+	}
+	files := baseFS(map[string]string{"etc/ssh/sshd_config": "HostKeyAlgorithms rsa-sha2-512,ssh-ed25519,ssh-dss\n"})
+	fs := runChecker(t, files, "", run, rules.NIST)
+	for name, want := range map[string]checks.Tristate{"rsa-sha2-512": checks.Yes, "ssh-ed25519": checks.Yes, "ssh-dss": checks.No} {
+		if f := one(t, fs, "server HostKeyAlgorithms", name); f.Supported != want {
+			t.Errorf("%s: supported %v, want %v", name, f.Supported, want)
+		}
+	}
+}
+
+func TestSpecialFiles(t *testing.T) {
+	dir := tree(t, baseFS(map[string]string{
+		"etc/ssh/sshd_config":        "Include sshd_config.d/*.conf\n",
+		"home/alice/.ssh/big.pub":    strings.Repeat("x", maxFileSize+1),
+		"home/alice/.ssh/normal.pub": key(t, "ed25519.pub"),
+	}))
+	for _, p := range []string{"etc/ssh/sshd_config.d/fifo.conf", "home/alice/.ssh/authorized_keys"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := syscall.Mkfifo(filepath.Join(dir, p), 0o644); err != nil {
+			t.Skip("mkfifo not available:", err)
+		}
+	}
+	db, _ := rules.Embedded()
+	fs := New(Env{FS: os.DirFS(dir), Run: standardRun().run, Home: "home/alice"}).Run(context.Background(), db, rules.NIST)
+	for p, reason := range map[string]string{
+		"/etc/ssh/sshd_config.d/fifo.conf": "not a regular file",
+		"/home/alice/.ssh/authorized_keys": "not a regular file",
+		"/home/alice/.ssh/big.pub":         "larger than",
+	} {
+		ok := slices.ContainsFunc(fs, func(f checks.Finding) bool {
+			return f.Path == p && f.Outcome == checks.Skipped && strings.Contains(f.Reason, reason)
+		})
+		if !ok {
+			t.Errorf("%s: want skipped %q:\n%s", p, reason, dump(fs))
+		}
+	}
+	if len(find(fs, "user key", "ssh-ed25519")) != 1 {
+		t.Error("normal key next to special files not reported")
 	}
 }

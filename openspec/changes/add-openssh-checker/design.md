@@ -23,6 +23,7 @@ Observed on the development machine (OpenSSH 10.6p2): `ssh -Q kex|cipher|mac|key
 - Server: `sshd -T`. It applies `Include`, defaults and distribution patches exactly as `sshd` does, but it usually needs root because it loads the host keys.
 - Client: `ssh -G pqcchecker.invalid`. The reserved `.invalid` host name matches no real `Host` block except wildcards, so the output shows the defaults plus global settings. It needs no root.
 - Supported: `ssh -Q <Keyword>` (e.g. `ssh -Q HostKeyAlgorithms`), which newer OpenSSH accepts and which includes certificate variants that `ssh -Q sig` omits. On older OpenSSH it falls back to `ssh -Q kex|cipher|mac|key|sig`. The results are used for both client and server findings, since `sshd` and `ssh` normally come from the same build.
+- An algorithm in an effective list is supported by definition, because `sshd` and `ssh` reject unknown names. `ssh -Q` is therefore only consulted when the effective state is unknown (fallback). On older OpenSSH, signature keywords use the union of `-Q key` and `-Q sig`, since `-Q key` lacks `rsa-sha2-*` (found in review).
 - `ssh -V` is allowed by the spec but not used yet.
 - *Alternative:* parse all config files and take defaults from `rules.json` per version. Rejected: it duplicates OpenSSH's logic, needs a version comparator, and is wrong for distribution patches (see the user decision recorded in the proposal discussion).
 
@@ -107,6 +108,9 @@ Entries are added for every name listed by `ssh -Q` on OpenSSH 10.6, plus the le
 The `bsi` rating of ML-DSA-44 is the least certain entry. It is set conservatively and listed for verification.
 
 The seed entry `rsa-sha2-sig` changes to a single `yellow`. Rating the signature algorithm by key size would make every `rsa-sha2-512` in `PubkeyAcceptedAlgorithms` an `info` finding (the client key size is unknown there). The key size is already rated on the key findings (`ssh-key`).
+
+### D9: Reading files
+Every file (configs, includes, public keys, `authorized_keys`) is read through one helper that requires a regular file of at most 1 MiB, checked before opening. Opening a FIFO blocks and reading `/dev/zero` never ends, so a misconfigured or tampered system would otherwise hang the run (found in review; `docs/DESIGN.md` Security Rules). Anything else is reported as `skipped` with the reason.
 
 ## Risks / Trade-offs
 

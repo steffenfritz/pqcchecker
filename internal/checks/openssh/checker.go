@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/steffenfritz/pqcchecker/internal/checks"
@@ -25,17 +26,18 @@ func (c *Checker) OS() []string { return []string{"linux", "freebsd", "openbsd"}
 // report order. query is the `ssh -Q` argument on older OpenSSH, which does
 // not accept keyword names.
 type algKeyword struct {
-	kw, name, query string
-	ctx             rules.Context
+	kw, name string
+	queries  []string // `ssh -Q` fallback queries for older OpenSSH
+	ctx      rules.Context
 }
 
 var algKeywords = []algKeyword{
-	{"kexalgorithms", "KexAlgorithms", "kex", rules.SSHKex},
-	{"ciphers", "Ciphers", "cipher", rules.SSHCipher},
-	{"macs", "MACs", "mac", rules.SSHMAC},
-	{"hostkeyalgorithms", "HostKeyAlgorithms", "key", rules.SSHSig},
-	{"pubkeyacceptedalgorithms", "PubkeyAcceptedAlgorithms", "key", rules.SSHSig},
-	{"casignaturealgorithms", "CASignatureAlgorithms", "sig", rules.SSHSig},
+	{"kexalgorithms", "KexAlgorithms", []string{"kex"}, rules.SSHKex},
+	{"ciphers", "Ciphers", []string{"cipher"}, rules.SSHCipher},
+	{"macs", "MACs", []string{"mac"}, rules.SSHMAC},
+	{"hostkeyalgorithms", "HostKeyAlgorithms", []string{"key", "sig"}, rules.SSHSig},
+	{"pubkeyacceptedalgorithms", "PubkeyAcceptedAlgorithms", []string{"key", "sig"}, rules.SSHSig},
+	{"casignaturealgorithms", "CASignatureAlgorithms", []string{"sig"}, rules.SSHSig},
 }
 
 // clientHost matches no real Host block, so `ssh -G` shows the defaults
@@ -91,16 +93,23 @@ func (r *run) querySupported(ssh string) map[string]map[string]bool {
 		return nil
 	}
 	m := map[string]map[string]bool{}
-	for _, k := range append(algKeywords, algKeyword{"key", "key", "key", rules.SSHKey}) {
+	for _, k := range append(algKeywords, algKeyword{"key", "key", []string{"key"}, rules.SSHKey}) {
 		// Newer OpenSSH accepts the keyword name and then includes
-		// certificate variants; older versions only know the short query.
-		out, _, err := r.env.Run(r.ctx, "/"+ssh, "-Q", k.name)
-		if err != nil {
-			if out, _, err = r.env.Run(r.ctx, "/"+ssh, "-Q", k.query); err != nil {
+		// certificate variants; older versions only know the short queries.
+		if out, _, err := r.env.Run(r.ctx, "/"+ssh, "-Q", k.name); err == nil {
+			m[k.kw] = parseList(out)
+			continue
+		}
+		m[k.kw] = map[string]bool{}
+		for _, q := range k.queries {
+			out, _, err := r.env.Run(r.ctx, "/"+ssh, "-Q", q)
+			if err != nil {
 				return nil
 			}
+			for name := range parseList(out) {
+				m[k.kw][name] = true
+			}
 		}
-		m[k.kw] = parseList(out)
 	}
 	return m
 }
@@ -115,8 +124,14 @@ func (r *run) isSupported(kw, name string) checks.Tristate {
 	return checks.No
 }
 
-// alg reports one algorithm and returns its rule result.
+// alg reports one algorithm and returns its rule result. Algorithms in an
+// effective list are supported by definition (sshd and ssh reject unknown
+// names), so `ssh -Q` is consulted only when the effective state is unknown.
 func (r *run) alg(kw string, ctx rules.Context, name string, keySize int, reason, fsPath string, line int, configured, effective checks.Tristate) rules.Result {
+	supported := checks.Yes
+	if effective != checks.Yes {
+		supported = r.isSupported(kw, name)
+	}
 	res := r.db.Lookup(ctx, name, keySize, r.profile)
 	comp := res.Component
 	if comp == "" {
@@ -128,7 +143,7 @@ func (r *run) alg(kw string, ctx rules.Context, name string, keySize int, reason
 	f := checks.Finding{
 		Line: line, Component: comp, Algorithm: name, KeySize: keySize,
 		Rating: res.Rating, Reason: reason,
-		Configured: configured, Supported: r.isSupported(kw, name), Effective: effective,
+		Configured: configured, Supported: supported, Effective: effective,
 		Hint: res.Hint, Sources: res.Sources,
 	}
 	if fsPath != "" {
@@ -243,21 +258,12 @@ func (r *run) fallback(conf map[string]directive, in install) {
 		if k.ctx == rules.SSHKex {
 			// A complete explicit list is known. With a modifier, an added
 			// PQ method is still known to be offered.
-			kexKnown = mod == 0 || slicesAnyPQ(kex)
+			kexKnown = mod == 0 || slices.ContainsFunc(kex, func(res rules.Result) bool { return res.PQ })
 		}
 	}
 	r.summary("server", kex, kexKnown)
 	keys, _ := fs.Glob(r.env.FS, path.Join(in.serverConf, "ssh_host_*_key.pub"))
 	r.keyFiles("server host key", keys)
-}
-
-func slicesAnyPQ(rs []rules.Result) bool {
-	for _, res := range rs {
-		if res.PQ {
-			return true
-		}
-	}
-	return false
 }
 
 var rank = map[rules.Rating]int{rules.Info: 0, rules.Red: 1, rules.Yellow: 2, rules.Green: 3}
@@ -299,7 +305,7 @@ func (r *run) keyFiles(what string, files []string) {
 }
 
 func (r *run) keyFile(what, fsPath string, perLine bool) {
-	data, err := fs.ReadFile(r.env.FS, fsPath)
+	data, err := readFile(r.env.FS, fsPath)
 	if err != nil {
 		r.fileError(fsPath, err)
 		return
@@ -338,7 +344,7 @@ func (r *run) userKeys() {
 		switch {
 		case name == "authorized_keys":
 			r.keyFile("user authorized key", path.Join(dir, name), true)
-		case strings.HasSuffix(name, ".pub") && e.Type().IsRegular():
+		case strings.HasSuffix(name, ".pub"):
 			r.keyFile("user key", path.Join(dir, name), false)
 		}
 	}
