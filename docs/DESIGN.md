@@ -263,7 +263,7 @@ Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (
 - Tests are table-driven and use config fixtures under `testdata/` for every check (good, mixed and bad examples).
 - Every checker needs fixtures for each supported OS path layout.
 - Invariant tests for `rules.json` (see Rule Maintenance) run in CI.
-- Cross-compile check: `GOOS={linux,freebsd,openbsd} GOARCH={amd64,arm64} go build ./...`
+- Cross-compile check: `GOOS={linux,freebsd,openbsd,darwin} GOARCH={amd64,arm64} go build ./...`
 - Run integration tests on real FreeBSD/OpenBSD in CI (e.g. via VM-based GitHub Actions).
 - Commands (Go 1.27 or newer; `encoding/json/v2` is required):
   ```
