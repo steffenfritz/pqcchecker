@@ -152,6 +152,9 @@ func TestSummary(t *testing.T) {
 			}
 			fs := runChecker(t, baseFS(nil), "", run, rules.NIST)
 			s := one(t, fs, "server:", "")
+			if !s.Summary {
+				t.Error("summary finding not marked as summary")
+			}
 			if s.Rating != tt.wantRating || s.Reason != tt.wantReason || (s.Hint != "") != tt.wantHint {
 				t.Errorf("got %+v", s)
 			}

@@ -1,6 +1,7 @@
 pqcchecker 1.2.3, rules 2027.1.0, profile nist, openbsd
 
 ssh
+  GREEN     kex       server: post-quantum key exchange offered
   YELLOW    kex       curve25519-sha256  server KexAlgorithms
                       hint: Put mlkem768x25519-sha256 first in KexAlgorithms.
   YELLOW    kex       ecdh-sha2-nistp256  server KexAlgorithms
@@ -11,4 +12,4 @@ ssh
 tls
   NOT FOUND           no TLS server found
 
-summary: 1 green, 2 yellow, 1 red, 0 info, 1 skipped, 1 not found, 0 failed
+summary: 2 green, 2 yellow, 1 red, 0 info, 1 skipped, 1 not found, 0 failed

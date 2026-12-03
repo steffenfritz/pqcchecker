@@ -64,6 +64,8 @@ func TestRun(t *testing.T) {
 			wantOut: []string{"pqcchecker dev", "rules "}, wantNotRun: true},
 		{name: "green hidden by default", wantCode: 0, notOut: []string{"GREEN"},
 			wantOut: []string{"summary: 1 green"}},
+		{name: "green summary shown by default", fixed: []checks.Finding{{Checker: "ssh", Rating: rules.Green, Outcome: checks.OK, Summary: true, Reason: "server: post-quantum key exchange offered"}},
+			wantOut: []string{"GREEN", "server: post-quantum key exchange offered"}},
 		{name: "red", fixed: []checks.Finding{ok(rules.Red), ok(rules.Yellow)}, wantCode: 2},
 		{name: "skipped keeps 0", fixed: []checks.Finding{{Checker: "ssh", Rating: rules.Info, Outcome: checks.Skipped, Reason: "permission denied"}},
 			wantCode: 0, wantOut: []string{"SKIPPED", "permission denied"}},

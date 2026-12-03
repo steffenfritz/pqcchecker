@@ -45,12 +45,17 @@ The text report SHALL start with the tool version, the rules version, the profil
 - **THEN** the header contains a warning that the rule database is unverified
 
 ### Requirement: Findings in the report
-The report SHALL list findings grouped by checker. Each line SHALL show the rating, component, algorithm, key size if known, path and line if known, and the hint; a hint identical to the previous listed finding's hint MAY be omitted. Findings with outcome `skipped`, `not_found` or `error` SHALL show their reason. Findings rated `green` SHALL be listed only with `--verbose`; all others SHALL always be listed.
+The report SHALL list findings grouped by checker. Each line SHALL show the rating, component, algorithm, key size if known, path and line if known, and the hint; a hint identical to the previous listed finding's hint MAY be omitted. Findings with outcome `skipped`, `not_found` or `error` SHALL show their reason. Findings rated `green` SHALL be listed only with `--verbose`, except summary findings; all others SHALL always be listed.
 
 #### Scenario: Default output
 - **GIVEN** findings rated green, yellow, red and a skipped finding
 - **WHEN** the report is printed without `--verbose`
 - **THEN** it shows the yellow, red and skipped findings, and the summary counts all four
+
+#### Scenario: Green summary
+- **GIVEN** a green summary finding "server: post-quantum key exchange offered"
+- **WHEN** the report is printed without `--verbose`
+- **THEN** the summary finding is shown
 
 #### Scenario: Verbose output
 - **WHEN** the report is printed with `--verbose`

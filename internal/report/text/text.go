@@ -52,7 +52,7 @@ func Write(w io.Writer, r Report, o Options) error {
 		fmt.Fprintf(b, "\n%s\n", name)
 		lastHint := ""
 		for _, f := range groups[name] {
-			if f.Outcome == checks.OK && f.Rating == rules.Green && !o.Verbose {
+			if f.Outcome == checks.OK && f.Rating == rules.Green && !f.Summary && !o.Verbose {
 				continue
 			}
 			label := label(f)

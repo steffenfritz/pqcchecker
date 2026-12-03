@@ -19,6 +19,10 @@
 - [x] 4.2 Build the binary and run `pqcchecker --only ssh` and `pqcchecker --verbose` on the development machine, without root. Verify that the report shows the client algorithms, the user keys and a skipped server check, and that the exit code matches the worst rating.
 - [x] 4.3 Run `openspec validate add-cli-text-report --strict`. Verify that it passes.
 
+## 5. Always show summaries
+
+- [x] 5.1 Add `Summary` to `checks.Finding`, set it on the OpenSSH key exchange summaries, and list summary findings in the text report also when green and not verbose. Verify with an assertion in the OpenSSH summary test, an updated golden file that contains a green summary in default mode, and a `run` test.
+
 ## Workflow follow-up
 
 - Archive after review, after `add-openssh-checker` is archived.

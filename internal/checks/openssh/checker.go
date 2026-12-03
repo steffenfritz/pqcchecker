@@ -271,7 +271,7 @@ var rank = map[rules.Rating]int{rules.Info: 0, rules.Red: 1, rules.Yellow: 2, ru
 // summary reports whether a post-quantum key exchange is offered. Its
 // rating is the best rating among the offered methods.
 func (r *run) summary(side string, kex []rules.Result, known bool) {
-	f := checks.Finding{Component: rules.Kex, Rating: rules.Info}
+	f := checks.Finding{Component: rules.Kex, Rating: rules.Info, Summary: true}
 	if !known || len(kex) == 0 {
 		f.Reason = side + ": key exchange list unknown"
 		r.add(f)

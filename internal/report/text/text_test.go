@@ -19,6 +19,7 @@ func sample(rulesVersion string) Report {
 	return Report{
 		ToolVersion: "1.2.3", RulesVersion: rulesVersion, Profile: rules.NIST, OS: "openbsd",
 		Findings: []checks.Finding{
+			{Checker: "ssh", Component: rules.Kex, Rating: rules.Green, Outcome: checks.OK, Summary: true, Reason: "server: post-quantum key exchange offered"},
 			{Checker: "ssh", Component: rules.Kex, Algorithm: "mlkem768x25519-sha256", Rating: rules.Green, Outcome: checks.OK, Reason: "server KexAlgorithms"},
 			{Checker: "ssh", Component: rules.Kex, Algorithm: "curve25519-sha256", Rating: rules.Yellow, Outcome: checks.OK, Reason: "server KexAlgorithms", Hint: hint},
 			{Checker: "ssh", Component: rules.Kex, Algorithm: "ecdh-sha2-nistp256", Rating: rules.Yellow, Outcome: checks.OK, Reason: "server KexAlgorithms", Hint: hint},

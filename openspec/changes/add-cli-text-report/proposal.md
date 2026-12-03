@@ -10,6 +10,7 @@ After `add-openssh-checker` the tool can inspect SSH, but there is no program to
 - Add a text report (`internal/report/text`) with a header (tool version, rules version, profile, OS), the findings grouped by checker, and a summary with the number of findings per rating.
 - Add exit codes: `0` all green, `1` at least one yellow, `2` at least one red, `3` runtime error.
 - Warn in the report when the rule database is an unverified seed.
+- Mark summary findings in `checks.Finding` (new field `Summary`), so reports always show them, also when they are green. The OpenSSH checker marks its key exchange summaries.
 
 ### Out of scope
 - `--format json|tsv|xml|pdf` and `--output` (later changes). The flag `--format` is not added yet, so no unsupported values can be passed.
@@ -26,7 +27,7 @@ The binary builds for linux, freebsd and openbsd on amd64 and arm64. Terminal de
 - `cli`: options, the text report, and exit codes of the `pqcchecker` command.
 
 ### Modified Capabilities
-- None.
+- `checker-framework`: a finding states whether it is a summary.
 
 ## Impact
 
