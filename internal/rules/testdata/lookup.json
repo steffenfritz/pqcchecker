@@ -1,0 +1,20 @@
+{
+  "meta": { "schema_version": 1, "rules_version": "test", "sources": { "fips203": "F", "cnsa2": "C", "sp": "S" } },
+  "algorithms": [
+    { "id": "mlkem768-x25519", "component": "kex", "names": { "ssh-kex": ["mlkem768x25519-sha256"] },
+      "rating": { "nist": "green", "bsi": "green", "cnsa2": "yellow" }, "hint": "kex", "sources": ["fips203", "cnsa2"] },
+    { "id": "rsa-key", "component": "key", "names": { "ssh-key": ["ssh-rsa"] },
+      "rating_by_keysize": [
+        { "min": 0, "max": 2047, "rating": "red" },
+        { "min": 2048, "max": 3071, "rating": "yellow", "hint": "rsa-small" },
+        { "min": 3072, "rating": "yellow" }
+      ], "hint": "rsa", "sources": ["sp"] },
+    { "id": "rsa-sha1-sig", "component": "signature", "names": { "ssh-sig": ["ssh-rsa"] }, "rating": "red", "sources": ["sp"] },
+    { "id": "hmac-sha1", "component": "mac", "names": { "ssh-mac": ["hmac-sha1"] }, "rating": "red", "sources": ["sp"] }
+  ],
+  "hints": {
+    "kex": { "default": "kex default", "ssh-kex": "kex ssh" },
+    "rsa": { "default": "rsa default" },
+    "rsa-small": { "default": "rsa small" }
+  }
+}

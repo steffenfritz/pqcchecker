@@ -1,0 +1,295 @@
+# pqcchecker – Design
+
+A command-line tool that inspects the **local** cryptographic configuration of Linux, FreeBSD and OpenBSD systems and reports how ready it is for post-quantum cryptography (PQC). For each finding it gives a rating and a concrete hint for improving it.
+
+This document describes the overall design. Individual features are specified and changed through OpenSpec (`openspec/specs/`, `openspec/changes/`). If a spec and this document disagree, the spec in `openspec/specs/` wins, and this document should be updated.
+
+## Purpose & Non-Goals
+
+**Goals**
+- Find the algorithms, key types and key sizes used by local services, keys and libraries.
+- Rate each finding against current PQC guidance (see References).
+- Give actionable remediation hints, such as which config line to change and the minimum version needed.
+- Produce human-readable and machine-readable reports.
+
+**Non-Goals**
+- No modification of any configuration. The tool is strictly **read-only**.
+- No scanning of remote hosts. Optional live probing is limited to `localhost`.
+- No network access by default.
+- No LLM or other online service at runtime (see Rule Maintenance).
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Language | Go 1.27 or newer, a single statically linked binary (`CGO_ENABLED=0`) |
+| Targets | linux, freebsd, openbsd × amd64, arm64 |
+| Dependencies | Prefer the standard library. Add third-party modules only when necessary (e.g. PDF) and only pure Go. |
+| Privileges | Runs without root. Checks that cannot read a file because of missing permissions are reported as `skipped (permission denied)`, never silently dropped. |
+| Rule format | JSON (standard library only, validated by a JSON Schema) |
+| Rules / updates | The rule database is embedded in the binary (`embed`). An external rule file can be loaded with `--rules <file>`, and its detached signature must be verified. No automatic online updates. |
+| Rule maintenance | Ratings are **not curated by hand**. They are derived from rating principles and generated from machine-readable sources. Changes in official guidance are proposed by a scheduled LLM job as a pull request (see Rule Maintenance). |
+
+## Rating Model
+
+Every finding gets one of these ratings:
+
+| Rating | Meaning | Examples |
+|---|---|---|
+| 🟢 green | PQC or hybrid PQC in use, or a quantum-resistant symmetric/hash strength | ML-KEM (FIPS 203), `mlkem768x25519-sha256`, `sntrup761x25519-sha512`, TLS `X25519MLKEM768`, ML-DSA (FIPS 204), SLH-DSA (FIPS 205), AES-256, SHA-384/512 |
+| 🟡 yellow | Classically strong but not quantum-resistant | X25519/ECDHE, ECDSA, Ed25519, RSA ≥ 3072, AES-128, SHA-256 |
+| 🔴 red | Weak or deprecated, even classically | RSA < 2048, DH < 2048, DSA, SHA-1, MD5, 3DES, RC4, CBC-only TLS suites, SSH protocol 1 |
+| ⚪ info | Not rated or not determinable | unknown algorithm, unparsable config |
+
+### Rating principles
+Ratings are derived from these principles, not maintained per algorithm:
+1. Contains ML-KEM, ML-DSA or SLH-DSA (also as part of a hybrid) → green.
+2. Classical asymmetric (RSA, ECC, DH) with sufficient key size → yellow.
+3. Classically weak algorithm or insufficient key size → red.
+4. Unknown name: classify by name pattern (e.g. `mlkem*`, `*sha1*`). If no pattern matches → info. Never drop it.
+
+### Additional rules
+- **Rate key exchange and signatures separately.** Key exchange is more urgent because of "harvest now, decrypt later". It gets a higher weight in the summary.
+- **Distinguish three states** for each service:
+  1. *configured*: what the config file says,
+  2. *supported*: what the installed software can do,
+  3. *effective*: what will actually be negotiated, taking defaults into account when the config does not set a value.
+- **Detect capabilities at runtime first** (e.g. `ssh -Q kex`, `openssl list -kem-algorithms`). Use version numbers from the rule database only as a fallback, because distributions backport features to older versions (e.g. RHEL).
+
+### Profiles
+Official sources disagree. For example, CNSA 2.0 requires ML-KEM-1024, while NIST and BSI accept hybrid ML-KEM-768. The rating therefore depends on a profile selected with `--profile`:
+
+| Profile | Basis |
+|---|---|
+| `nist` (default) | NIST FIPS 203/204/205, NIST IR 8547, SP 800-131A |
+| `bsi` | BSI TR-02102 parts 1–4 |
+| `cnsa2` | NSA CNSA 2.0 and NSA/CISA advisories |
+
+## Rule Database
+
+Location: `internal/rules/rules.json`, embedded at build time, plus `internal/rules/schema.json`. Algorithm ratings live only here and are never hard-coded in the checkers.
+
+### Structure
+The file has four top-level sections:
+
+1. **`meta`**: `schema_version`, `rules_version`, `published` date, and `sources` (ID → reference).
+2. **`algorithms`**: one entry per algorithm with a **program-independent ID**. Each entry has:
+   - `component` (kex / signature / cipher / mac / hash / key),
+   - `pq` and `hybrid` flags,
+   - `names` per context (see Contexts below),
+   - `rating` per profile, or `rating_by_keysize` for RSA/DH/DSA,
+   - `hint` (a reference into `hints`),
+   - `sources`.
+3. **`software`**: per program, `features` (feature → `min_version`) and `defaults` (`from_version`, `setting`, `value`). The defaults are needed to compute the *effective* state.
+   Every `features[].feature` must be an algorithm ID.
+4. **`hints`**: remediation text blocks keyed by context or `default`, referenced by ID. Every hint needs a `default` text. Duplicate keys anywhere in the file are rejected.
+
+### Contexts
+A context is a program plus the role a name has there. The same name can mean different things in different roles: in SSH, `ssh-rsa` is a key type in key files (rated by key size) and an RSA/SHA-1 signature algorithm in `HostKeyAlgorithms` (always red). The set of contexts is fixed in code (`rules.Contexts`, mirrored in `schema.json`), and each context belongs to one component. A name may only point to an entry with that component.
+
+| Context | Component | Used for |
+|---|---|---|
+| `ssh-kex` | kex | `KexAlgorithms` |
+| `ssh-sig` | signature | `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`, `CASignatureAlgorithms` |
+| `ssh-key` | key | key files, `authorized_keys`, `known_hosts` |
+| `ssh-cipher` | cipher | `Ciphers` |
+| `ssh-mac` | mac | `MACs` |
+| `tls-group` | kex | TLS supported groups |
+| `tls-sigalg` | signature | TLS signature algorithms |
+| `tls-cipher` | cipher | TLS cipher suites |
+| `x509-sig` | signature | certificate signature algorithm |
+| `x509-key` | key | certificate public key algorithm |
+| `gpg-key` | key | GnuPG key algorithms |
+
+New contexts (VPN, DNS, disk encryption) are added together with their checkers. Composite names such as `rsa-sha2-256` or TLS 1.2 cipher suites are flat entries. `tools/rulegen` derives their rating from their parts (the worst part wins), so the tool never evaluates composites at runtime.
+
+Key sizes are in bits: the modulus for RSA, DSA and finite-field DH, the curve size for elliptic curves (P-256 = 256), and the key length for symmetric ciphers.
+
+### Example
+
+```json
+{
+  "meta": {
+    "schema_version": 1,
+    "rules_version": "2026.12.0",
+    "published": "2026-12-03",
+    "sources": {
+      "fips203": "NIST FIPS 203 (ML-KEM)",
+      "sp800-131a": "NIST SP 800-131A",
+      "cnsa2":   "NSA CNSA 2.0",
+      "bsi":     "BSI TR-02102"
+    }
+  },
+  "algorithms": [
+    {
+      "id": "mlkem768-x25519",
+      "component": "kex",
+      "pq": true,
+      "hybrid": true,
+      "names": { "ssh-kex": ["mlkem768x25519-sha256"], "tls-group": ["X25519MLKEM768"] },
+      "rating": { "nist": "green", "bsi": "green", "cnsa2": "yellow" },
+      "hint": "kex-enable-hybrid",
+      "sources": ["fips203", "bsi", "cnsa2"]
+    },
+    {
+      "id": "rsa-key",
+      "component": "key",
+      "names": { "ssh-key": ["ssh-rsa"], "gpg-key": ["rsa"] },
+      "rating_by_keysize": [
+        { "min": 0,    "max": 2047, "rating": "red" },
+        { "min": 2048, "max": 3071, "rating": "yellow", "hint": "rsa-small" },
+        { "min": 3072,              "rating": "yellow", "hint": "sig-migrate-mldsa" }
+      ],
+      "sources": ["sp800-131a", "cnsa2"]
+    },
+    {
+      "id": "rsa-sha1-sig",
+      "component": "signature",
+      "names": { "ssh-sig": ["ssh-rsa"], "x509-sig": ["sha1WithRSAEncryption"] },
+      "rating": "red",
+      "hint": "drop-sha1",
+      "sources": ["sp800-131a"]
+    }
+  ],
+  "software": [
+    {
+      "id": "openssh",
+      "features": [ { "feature": "mlkem768-x25519", "min_version": "9.9" } ],
+      "defaults": [
+        { "from_version": "10.0", "setting": "KexAlgorithms",
+          "value": ["mlkem768x25519-sha256", "sntrup761x25519-sha512", "curve25519-sha256"] }
+      ]
+    }
+  ],
+  "hints": {
+    "kex-enable-hybrid": {
+      "default": "Enable hybrid ML-KEM key exchange.",
+      "ssh-kex": "Add 'mlkem768x25519-sha256' at the front of KexAlgorithms (OpenSSH >= 9.9).",
+      "tls-group": "Enable the group X25519MLKEM768 (OpenSSL >= 3.5)."
+    },
+    "rsa-small": { "default": "Use at least 3072-bit RSA keys now and plan the migration to ML-DSA." },
+    "sig-migrate-mldsa": { "default": "RSA is not quantum-resistant. Plan the migration to ML-DSA." },
+    "drop-sha1": { "default": "Remove SHA-1 based algorithms." }
+  }
+}
+```
+
+### Implementation notes
+- Checkers only map config names to algorithm IDs, using the context of the config directive. Ratings are looked up centrally.
+- A test (`TestDesignExampleLoads`) loads the example above, so it cannot drift from the format.
+- Version comparison uses a small custom comparator that understands formats like `9.9p1` and `3.5.0`. Do not use strict SemVer.
+- Signature: a detached `rules.json.sig`, with the public key embedded in the binary. Prefer ML-DSA if the Go standard library supports it, otherwise Ed25519 with a planned migration to ML-DSA.
+- The version numbers and ratings in the example above are illustrative and must be verified against the sources before release.
+
+## Rule Maintenance
+
+The maintainer does **not** curate ratings by hand. Maintenance has two automated layers. The only manual step is reviewing and merging a pull request.
+
+### 1. Generator (`tools/rulegen`, no LLM)
+Run with `go generate ./internal/rules` or in CI. It rebuilds the machine-readable parts of `rules.json`:
+- **Algorithm names**: from the IANA registries (TLS Supported Groups, TLS Cipher Suites, SSH Protocol Parameters; available as XML/CSV).
+- **Ratings**: derived from the rating principles and name patterns.
+- **Software versions**: from upstream release data (GitHub releases, endoflife.date).
+- It reports new or unmapped names as a CI warning.
+
+### 2. Scheduled LLM job (quarterly)
+This layer tracks changes in guidance that is only published as documents (NIST, BSI, NSA/CISA, release notes). It runs as a scheduled GitHub Action or a scheduled Claude Code cloud task:
+1. Fetch the sources listed in References.
+2. The LLM compares them with the current `rules.json` and proposes changes as a diff.
+3. Automatic guardrails, all of which must pass:
+   - Every changed rule carries a **verbatim quote** and a source URL. A script verifies that the quote occurs in the fetched document.
+   - `rules.json` validates against `schema.json`.
+   - Invariant tests pass, e.g. "SHA-1 is never green", "RSA < 2048 is always red", "nothing without ML-KEM/ML-DSA/SLH-DSA is green in profile cnsa2".
+4. The output is a **pull request** with rationale and quotes. Never merge automatically.
+5. After the merge, CI signs `rules.json` and the next release embeds it.
+
+## Checks
+
+Implement checks in this priority order:
+
+1. **OpenSSH**: `sshd_config`, `ssh_config` and their `Include`s (KexAlgorithms, Ciphers, MACs, HostKeyAlgorithms, PubkeyAcceptedAlgorithms), host keys, user keys (`~/.ssh/id_*`), `authorized_keys`, and the installed version.
+2. **TLS libraries & system policy**: OpenSSL / LibreSSL / GnuTLS versions, `openssl.cnf`, system crypto policies (`update-crypto-policies` on RHEL/Fedora).
+3. **Web servers**: nginx, Apache httpd, Caddy, lighttpd, OpenBSD `httpd` and `relayd`.
+4. **Mail servers**: Postfix, Exim, OpenSMTPD, Dovecot.
+5. **Certificates on disk**: `/etc/ssl`, `/etc/pki`, `/etc/letsencrypt`, and certificates referenced by the configs checked above. Check the signature algorithm, key type, key size and expiry.
+6. **GnuPG**: keys in user keyrings (GnuPG ≥ 2.5 supports ML-KEM/Kyber composite keys).
+7. **VPN**: WireGuard (is a preshared key set? A PSK adds PQ protection), OpenVPN, strongSwan, Libreswan, OpenBSD `iked`.
+8. **DNS**: DNSSEC signing keys (BIND, NSD, Knot, Unbound trust anchors).
+9. **Disk encryption**: LUKS (Linux), GELI (FreeBSD), softraid CRYPTO (OpenBSD). Check the cipher and key size.
+10. *Later / optional*: Kerberos, Java keystores, Tor, password hash schemes.
+
+### Platform notes
+- Config paths differ: Linux mostly uses `/etc`, FreeBSD ports use `/usr/local/etc`, and OpenBSD base daemons use `/etc`.
+- Get software versions from the binary (`-V`/`version`) first and from the package manager second (dpkg, rpm, apk, `pkg`, `pkg_info`).
+- Never hard-code a single path. Each checker defines a list of candidate paths per OS.
+
+## CLI & Output
+
+```
+pqcchecker [--format text|json|tsv|xml|pdf] [--output <file>]
+           [--profile nist|bsi|cnsa2]
+           [--only ssh,tls,web,mail,certs,gpg,vpn,dns,disk]
+           [--rules <file>] [--probe-localhost] [--no-color] [--verbose]
+```
+
+- Default output is a colored text report on stdout. Color is turned off automatically when stdout is not a TTY.
+- Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
+- Every report states the profile and `rules_version` that were used.
+- JSON output includes a `schema_version` field. Changes to the schema must be backward-compatible or bump the version.
+- The PDF report lists all applications, paths, algorithms, ratings and hints, with a summary page at the top.
+- **Exit codes**: `0` = all green, `1` = at least one yellow, `2` = at least one red, `3` = runtime error.
+
+## Security Rules
+
+- **Never** write private key material, passphrases, PSKs or other secrets to any output or log. Report only type, size, fingerprint and path.
+- Never write to, chmod or otherwise modify inspected files.
+- Do not follow symlinks outside of expected config directories without noting it in the report.
+- Parse untrusted file contents defensively: limit file sizes and never execute anything from config files.
+- Reject external rule files with a missing or invalid signature.
+
+## Architecture & Conventions
+
+- One package per check under `internal/checks/<name>`. Each implements a common `Checker` interface (name, applicable OS, `Run(ctx) []Finding`).
+- Rule database and loader live under `internal/rules`, and the generator under `tools/rulegen`.
+- Output formatters live under `internal/report/<format>`.
+- Write code, comments, identifiers and the user-facing report in English.
+
+## Build / Test
+
+- Tests are table-driven and use config fixtures under `testdata/` for every check (good, mixed and bad examples).
+- Every checker needs fixtures for each supported OS path layout.
+- Invariant tests for `rules.json` (see Rule Maintenance) run in CI.
+- Cross-compile check: `GOOS={linux,freebsd,openbsd} GOARCH={amd64,arm64} go build ./...`
+- Run integration tests on real FreeBSD/OpenBSD in CI (e.g. via VM-based GitHub Actions).
+- Commands (Go 1.27 or newer; `encoding/json/v2` is required):
+  ```
+  gofmt -l .                # must print nothing
+  go vet ./...
+  go test ./...
+  for os in linux freebsd openbsd; do for arch in amd64 arm64; do
+    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build ./... ; done; done
+  openspec validate --all --strict
+  ```
+
+## References
+
+### Rating guidance (documents, used by the LLM job)
+1. NSA/CISA CSA, "Immediate Actions Push Toward PQC" (Dec 2026): https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF
+2. NSA press release on the immediate transition to PQC: https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
+3. CISA Quantum topic page: https://www.cisa.gov/topics/risk-management/quantum
+4. NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA)
+5. NIST IR 8547, "Transition to Post-Quantum Cryptography Standards"
+6. NIST SP 800-131A, "Transitioning the Use of Cryptographic Algorithms and Key Lengths"
+7. NSA CNSA 2.0 algorithm suite and timeline
+8. BSI TR-02102 parts 1–4 (general, TLS, IPsec, SSH)
+
+### Machine-readable sources (used by `tools/rulegen`)
+- IANA TLS parameters (Supported Groups, Cipher Suites): https://www.iana.org/assignments/tls-parameters/
+- IANA SSH protocol parameters: https://www.iana.org/assignments/ssh-parameters/
+- endoflife.date API: https://endoflife.date/docs/api
+- Upstream release notes and tags (OpenSSH, OpenSSL, LibreSSL, GnuPG, nginx, …)
+
+### Cross-check only (community, not authoritative)
+- RFC 9142 (SSH key exchange recommendations)
+- Mozilla Server Side TLS guidelines
+- ssh-audit algorithm database

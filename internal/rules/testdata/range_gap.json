@@ -1,0 +1,1 @@
+{"meta":{"schema_version":1,"rules_version":"t","sources":{"s":"S"}},"algorithms":[{"id":"a","component":"key","names":{},"rating_by_keysize":[{"min":0,"max":1023,"rating":"red"},{"min":2048,"rating":"yellow"}],"sources":[]}],"hints":{"h":{"default":"H"}}}

@@ -1,0 +1,1 @@
+{"meta":{"schema_version":1,"rules_version":"t","sources":{"s":"S"}},"algorithms":[{"id":"a","component":"kex","names":{"ssh-kex":["a"]},"rating":"red","sources":["s"]}],"hints":{"h":{"default":"H"}},"software":[{"id":"openssh","features":[{"feature":"nope","min_version":"1"}]}]}
