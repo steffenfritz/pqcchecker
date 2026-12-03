@@ -208,6 +208,7 @@ This layer tracks changes in guidance that is only published as documents (NIST,
 Implement checks in this priority order:
 
 1. **OpenSSH**: `sshd_config`, `ssh_config` and their `Include`s (KexAlgorithms, Ciphers, MACs, HostKeyAlgorithms, PubkeyAcceptedAlgorithms), host keys, user keys (`~/.ssh/id_*`), `authorized_keys`, and the installed version.
+   *Implemented* (`internal/checks/openssh`): the effective configuration comes from `sshd -T` (server, usually needs root) and `ssh -G` (client), support from `ssh -Q`. Without root, the explicit directives in `sshd_config` (global section and `Include`s) are reported and built-in defaults are marked unknown. Per side there is a summary finding "post-quantum key exchange offered". Only the invoking user's `~/.ssh` is inspected, even as root. Only public key files are read, at most 1 MiB and only regular files. `known_hosts` is not checked yet.
 2. **TLS libraries & system policy**: OpenSSL / LibreSSL / GnuTLS versions, `openssl.cnf`, system crypto policies (`update-crypto-policies` on RHEL/Fedora).
 3. **Web servers**: nginx, Apache httpd, Caddy, lighttpd, OpenBSD `httpd` and `relayd`.
 4. **Mail servers**: Postfix, Exim, OpenSMTPD, Dovecot.
