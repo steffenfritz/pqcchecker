@@ -19,7 +19,7 @@ type fakeChecker struct {
 }
 
 func (f fakeChecker) Name() string { return f.name }
-func (f fakeChecker) OS() []string { return []string{"linux"} }
+func (f fakeChecker) OS() []string { return []string{"linux", "darwin"} }
 func (f fakeChecker) Run(_ context.Context, db *rules.DB, p rules.Profile) []checks.Finding {
 	if f.ran != nil {
 		*f.ran = true
@@ -74,8 +74,8 @@ func TestRun(t *testing.T) {
 		{name: "NO_COLOR", args: []string{"--verbose"}, terminal: true, env: map[string]string{"NO_COLOR": "1"}, notOut: []string{"\x1b"}},
 		{name: "--no-color", args: []string{"--verbose", "--no-color"}, terminal: true, notOut: []string{"\x1b"}},
 		{name: "pipe has no color", args: []string{"--verbose"}, terminal: false, notOut: []string{"\x1b"}},
-		{name: "unsupported OS", goos: "darwin", wantCode: 3,
-			wantErr: "no selected checker supports darwin", wantNotRun: true},
+		{name: "unsupported OS", goos: "netbsd", wantCode: 3,
+			wantErr: "no selected checker supports netbsd (supported: darwin, linux)", wantNotRun: true},
 		{name: "unexpected argument", args: []string{"extra"}, wantCode: 3, wantErr: `unexpected argument "extra"`, wantNotRun: true},
 		{name: "help", args: []string{"-h"}, wantCode: 0, wantErr: "Exit codes:", wantNotRun: true},
 	}

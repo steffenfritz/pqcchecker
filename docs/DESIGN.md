@@ -1,6 +1,6 @@
 # pqcchecker – Design
 
-A command-line tool that inspects the **local** cryptographic configuration of Linux, FreeBSD and OpenBSD systems and reports how ready it is for post-quantum cryptography (PQC). For each finding it gives a rating and a concrete hint for improving it.
+A command-line tool that inspects the **local** cryptographic configuration of Linux, FreeBSD, OpenBSD and macOS systems and reports how ready it is for post-quantum cryptography (PQC). For each finding it gives a rating and a concrete hint for improving it.
 
 This document describes the overall design. Individual features are specified and changed through OpenSpec (`openspec/specs/`, `openspec/changes/`). If a spec and this document disagree, the spec in `openspec/specs/` wins, and this document should be updated.
 
@@ -23,7 +23,7 @@ This document describes the overall design. Individual features are specified an
 | Topic | Decision |
 |---|---|
 | Language | Go 1.27 or newer, a single statically linked binary (`CGO_ENABLED=0`) |
-| Targets | linux, freebsd, openbsd × amd64, arm64 |
+| Targets | linux, freebsd, openbsd, darwin (macOS) × amd64, arm64 |
 | Dependencies | Prefer the standard library. Add third-party modules only when necessary (e.g. PDF) and only pure Go. |
 | Privileges | Runs without root. Checks that cannot read a file because of missing permissions are reported as `skipped (permission denied)`, never silently dropped. |
 | Rule format | JSON (standard library only, validated by a JSON Schema) |
@@ -220,7 +220,7 @@ Implement checks in this priority order:
 10. *Later / optional*: Kerberos, Java keystores, Tor, password hash schemes.
 
 ### Platform notes
-- Config paths differ: Linux mostly uses `/etc`, FreeBSD ports use `/usr/local/etc`, and OpenBSD base daemons use `/etc`.
+- Config paths differ: Linux, OpenBSD and macOS use `/etc` for the base system (on macOS a symlink to `/private/etc`), FreeBSD ports and Intel Homebrew use `/usr/local/etc`, and Apple silicon Homebrew uses `/opt/homebrew/etc`. The base system has priority.
 - Get software versions from the binary (`-V`/`version`) first and from the package manager second (dpkg, rpm, apk, `pkg`, `pkg_info`).
 - Never hard-code a single path. Each checker defines a list of candidate paths per OS.
 
@@ -269,7 +269,7 @@ Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (
   gofmt -l .                # must print nothing
   go vet ./...
   go test ./...
-  for os in linux freebsd openbsd; do for arch in amd64 arm64; do
+  for os in linux freebsd openbsd darwin; do for arch in amd64 arm64; do
     CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build ./... ; done; done
   openspec validate --all --strict
   ```

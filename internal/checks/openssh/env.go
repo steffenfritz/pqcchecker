@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path"
+	"slices"
 	"strings"
 	"time"
 )
@@ -67,36 +68,49 @@ type install struct {
 	serverConf, clientConf string
 }
 
-// locate finds sshd and ssh in the base system or, on FreeBSD, in ports.
-// It never searches $PATH, so a writable PATH entry cannot substitute a
-// program.
+// prefixes are the install locations in priority order: the base system,
+// then FreeBSD ports or Intel Homebrew, then Apple silicon Homebrew.
+var prefixes = []string{"usr/", "usr/local/", "opt/homebrew/"}
+
+// locate finds sshd and ssh. It never searches $PATH, so a writable PATH
+// entry cannot substitute a program.
 func locate(fsys fs.FS) install {
 	var in install
-	in.sshd = firstExisting(fsys, "usr/sbin/sshd", "usr/local/sbin/sshd")
+	in.sshd = findProg(fsys, "sbin/sshd", prefixes)
 	// Prefer the ssh that belongs to the chosen sshd, so `ssh -Q` reflects
 	// the same build.
-	if strings.HasPrefix(in.sshd, "usr/local/") {
-		in.ssh = firstExisting(fsys, "usr/local/bin/ssh", "usr/bin/ssh")
-	} else {
-		in.ssh = firstExisting(fsys, "usr/bin/ssh", "usr/local/bin/ssh")
+	order := prefixes
+	if p := prefixOf(in.sshd); p != "" {
+		order = append([]string{p}, prefixes...)
 	}
+	in.ssh = findProg(fsys, "bin/ssh", order)
 	in.serverConf = confDir(in.sshd)
 	in.clientConf = confDir(in.ssh)
 	return in
 }
 
-func firstExisting(fsys fs.FS, paths ...string) string {
-	for _, p := range paths {
-		if _, err := fs.Stat(fsys, p); err == nil {
+func findProg(fsys fs.FS, name string, prefixes []string) string {
+	for _, p := range prefixes {
+		if _, err := fs.Stat(fsys, p+name); err == nil {
+			return p + name
+		}
+	}
+	return ""
+}
+
+func prefixOf(prog string) string {
+	for _, p := range slices.Backward(prefixes) { // longest prefixes first
+		if strings.HasPrefix(prog, p) {
 			return p
 		}
 	}
 	return ""
 }
 
+// confDir is etc/ssh for the base system and <prefix>etc/ssh otherwise.
 func confDir(prog string) string {
-	if strings.HasPrefix(prog, "usr/local/") {
-		return "usr/local/etc/ssh"
+	if p := prefixOf(prog); p != "" && p != "usr/" {
+		return p + "etc/ssh"
 	}
 	return "etc/ssh"
 }

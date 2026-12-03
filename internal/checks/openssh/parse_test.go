@@ -27,6 +27,12 @@ func TestLocate(t *testing.T) {
 			install{"usr/local/sbin/sshd", "usr/bin/ssh", "usr/local/etc/ssh", "etc/ssh"}},
 		{"client only", map[string]string{"usr/bin/ssh": ""},
 			install{"", "usr/bin/ssh", "etc/ssh", "etc/ssh"}},
+		{"Apple silicon Homebrew only", map[string]string{"opt/homebrew/sbin/sshd": "", "opt/homebrew/bin/ssh": ""},
+			install{"opt/homebrew/sbin/sshd", "opt/homebrew/bin/ssh", "opt/homebrew/etc/ssh", "opt/homebrew/etc/ssh"}},
+		{"macOS system plus Homebrew", map[string]string{"usr/sbin/sshd": "", "usr/bin/ssh": "", "opt/homebrew/sbin/sshd": "", "opt/homebrew/bin/ssh": ""},
+			install{"usr/sbin/sshd", "usr/bin/ssh", "etc/ssh", "etc/ssh"}},
+		{"Intel Homebrew client only", map[string]string{"usr/local/bin/ssh": ""},
+			install{"", "usr/local/bin/ssh", "etc/ssh", "usr/local/etc/ssh"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

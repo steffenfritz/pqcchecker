@@ -20,7 +20,7 @@ type Checker struct{ env Env }
 func New(env Env) *Checker { return &Checker{env: env} }
 
 func (c *Checker) Name() string { return "ssh" }
-func (c *Checker) OS() []string { return []string{"linux", "freebsd", "openbsd"} }
+func (c *Checker) OS() []string { return []string{"linux", "freebsd", "openbsd", "darwin"} }
 
 // algKeywords are the algorithm lists in `sshd -T` / `ssh -G` output, in
 // report order. query is the `ssh -Q` argument on older OpenSSH, which does

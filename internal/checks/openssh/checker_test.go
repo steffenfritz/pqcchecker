@@ -281,9 +281,10 @@ func TestRegistry(t *testing.T) {
 	if err := reg.Register(New(env)); err != nil {
 		t.Fatal(err)
 	}
-	fs := reg.Run(context.Background(), db, rules.NIST, "openbsd")
-	if len(fs) == 0 || fs[0].Checker != "ssh" {
-		t.Errorf("got %v", fs)
+	for _, goos := range []string{"linux", "freebsd", "openbsd", "darwin"} {
+		if fs := reg.Run(context.Background(), db, rules.NIST, goos); len(fs) == 0 || fs[0].Checker != "ssh" {
+			t.Errorf("%s: got %v", goos, fs)
+		}
 	}
 }
 

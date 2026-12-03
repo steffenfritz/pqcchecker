@@ -95,19 +95,20 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 		}
 	}
 	var reg checks.Registry
-	applies := false
+	var systems []string
 	for _, c := range d.checkers {
 		if slices.Contains(selected, c.Name()) {
 			if err := reg.Register(c); err != nil {
 				fmt.Fprintf(stderr, "pqcchecker: %v\n", err)
 				return report.ExitError
 			}
-			applies = applies || slices.Contains(c.OS(), d.goos)
+			systems = append(systems, c.OS()...)
 		}
 	}
 	// An empty report would read as "all green".
-	if !applies {
-		fmt.Fprintf(stderr, "pqcchecker: no selected checker supports %s (supported: linux, freebsd, openbsd)\n", d.goos)
+	if !slices.Contains(systems, d.goos) {
+		slices.Sort(systems)
+		fmt.Fprintf(stderr, "pqcchecker: no selected checker supports %s (supported: %s)\n", d.goos, strings.Join(slices.Compact(systems), ", "))
 		return report.ExitError
 	}
 
