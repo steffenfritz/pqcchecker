@@ -19,11 +19,15 @@ Every checker SHALL declare a unique short name (e.g. `ssh`) and the operating s
 - **THEN** registration fails with an error naming the duplicate
 
 ### Requirement: Finding contents
-Every finding SHALL contain: the checker name, the file path (and line, if known), the component (`kex`, `signature`, `cipher`, `mac`, `hash` or `key`), the algorithm name as found, the key size if applicable, the rating, the hint text and the rule source IDs.
+Every finding SHALL contain: the checker name, the file path (and line, if known), the component (`kex`, `signature`, `cipher`, `mac`, `hash` or `key`), the algorithm name as found, the key size if applicable, the rating, the hint text, the rule source IDs, and whether it is a summary finding (an overview of several findings, such as "post-quantum key exchange offered").
 
 #### Scenario: Complete finding
 - **WHEN** a checker reports an algorithm found at a known line of a config file
 - **THEN** the finding contains every field listed above, with the line number set
+
+#### Scenario: Summary finding
+- **WHEN** a checker reports an overview of several findings
+- **THEN** that finding is marked as a summary
 
 ### Requirement: Configured, supported and effective state
 A finding SHALL state for which of the states *configured*, *supported* and *effective* it holds. Each state SHALL be true, false or unknown.
