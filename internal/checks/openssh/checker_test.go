@@ -52,12 +52,12 @@ func TestServerAndClientAlgorithms(t *testing.T) {
 		"etc/ssh/sshd_config.d/crypto.conf": "Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com\n",
 	})
 	tests := []struct {
-		profile               rules.Profile
-		mlkem, chacha, sntrup rules.Rating
+		profile                      rules.Profile
+		mlkem, curve, chacha, sntrup rules.Rating
 	}{
-		{rules.NIST, rules.Green, rules.Green, rules.Green},
-		{rules.BSI, rules.Green, rules.Green, rules.Green},
-		{rules.CNSA2, rules.Yellow, rules.Yellow, rules.Yellow},
+		{rules.NIST, rules.Green, rules.Yellow, rules.Yellow, rules.Yellow},
+		{rules.BSI, rules.Green, rules.Yellow, rules.Yellow, rules.Yellow},
+		{rules.CNSA2, rules.Yellow, rules.Red, rules.Yellow, rules.Yellow},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.profile), func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestServerAndClientAlgorithms(t *testing.T) {
 			if mlkem.Configured != checks.No || mlkem.Supported != checks.Yes || !strings.Contains(mlkem.Reason, "built-in default") {
 				t.Errorf("mlkem state: %+v", mlkem)
 			}
-			if c := one(t, fs, "server KexAlgorithms", "curve25519-sha256"); c.Rating != rules.Yellow || c.Supported != checks.Yes {
+			if c := one(t, fs, "server KexAlgorithms", "curve25519-sha256"); c.Rating != tt.curve || c.Supported != checks.Yes {
 				t.Errorf("curve25519: %+v", c)
 			}
 			if u := one(t, fs, "server KexAlgorithms", "foo-kex@example.com"); u.Rating != rules.Info || !strings.Contains(u.Reason, "unknown algorithm") {
@@ -138,6 +138,7 @@ func TestSummary(t *testing.T) {
 		wantHint   bool
 	}{
 		{"pq offered", "mlkem768x25519-sha256,curve25519-sha256", rules.Green, "server: post-quantum key exchange offered", false},
+		{"pq outside the profile", "sntrup761x25519-sha512,curve25519-sha256", rules.Yellow, "server: post-quantum key exchange offered", false},
 		{"classical only", "curve25519-sha256,ecdh-sha2-nistp256", rules.Yellow, "server: no post-quantum key exchange offered", true},
 		{"only weak", "diffie-hellman-group1-sha1", rules.Red, "server: no post-quantum key exchange offered", true},
 		{"list unknown", "", rules.Info, "server: key exchange list unknown", false},

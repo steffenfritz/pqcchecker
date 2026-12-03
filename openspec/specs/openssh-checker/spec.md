@@ -30,7 +30,7 @@ The checker SHALL report the client's effective algorithms in the same way as th
 #### Scenario: Client defaults
 - **GIVEN** the effective client configuration lists `sntrup761x25519-sha512` as key exchange
 - **WHEN** the checker runs under profile `bsi`
-- **THEN** it reports `sntrup761x25519-sha512` for the client side as `green`
+- **THEN** it reports `sntrup761x25519-sha512` for the client side as `yellow`
 
 ### Requirement: Supported state
 Each algorithm finding SHALL state whether the installed OpenSSH supports the algorithm. If support cannot be determined, the supported state SHALL be `unknown`.
@@ -74,6 +74,11 @@ For the server and for the client, the checker SHALL report one summary finding 
 - **GIVEN** the server offers `mlkem768x25519-sha256` and `curve25519-sha256`
 - **WHEN** the checker runs under profile `nist`
 - **THEN** the server summary is `green` and states that a post-quantum key exchange is offered
+
+#### Scenario: Post-quantum key exchange outside the profile
+- **GIVEN** the server offers only `sntrup761x25519-sha512` and `curve25519-sha256`
+- **WHEN** the checker runs under profile `nist`
+- **THEN** the server summary is `yellow` and states that a post-quantum key exchange is offered
 
 #### Scenario: Only classical key exchange
 - **GIVEN** the server offers only `curve25519-sha256` and `ecdh-sha2-nistp256`
