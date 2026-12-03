@@ -1,0 +1,14 @@
+pqcchecker 1.2.3, rules 2027.1.0, profile nist, openbsd
+
+ssh
+  [33mYELLOW   [0m kex       curve25519-sha256  server KexAlgorithms
+                      hint: Put mlkem768x25519-sha256 first in KexAlgorithms.
+  [33mYELLOW   [0m kex       ecdh-sha2-nistp256  server KexAlgorithms
+  [31mRED      [0m key       ssh-rsa  1024 bit  /home/u/.ssh/authorized_keys:3  user authorized key
+                      hint: Use at least 3072-bit keys.
+  [2mSKIPPED  [0m           /usr/sbin/sshd  sshd -T: permission denied
+
+tls
+  [2mNOT FOUND[0m           no TLS server found
+
+summary: 1 green, 2 yellow, 1 red, 0 info, 1 skipped, 1 not found, 0 failed

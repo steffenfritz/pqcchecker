@@ -226,19 +226,21 @@ Implement checks in this priority order:
 
 ## CLI & Output
 
+Implemented:
 ```
-pqcchecker [--format text|json|tsv|xml|pdf] [--output <file>]
-           [--profile nist|bsi|cnsa2]
-           [--only ssh,tls,web,mail,certs,gpg,vpn,dns,disk]
-           [--rules <file>] [--probe-localhost] [--no-color] [--verbose]
+pqcchecker [--profile nist|bsi|cnsa2] [--only name[,name...]]
+           [--verbose] [--no-color] [--version]
 ```
+Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (after signature verification exists) and `--probe-localhost`. Checker names so far: `ssh`.
 
-- Default output is a colored text report on stdout. Color is turned off automatically when stdout is not a TTY.
+- Default output is a text report on stdout. Ratings are colored only when stdout is a terminal, and never with `--no-color` or `NO_COLOR` set.
+- Green findings are listed only with `--verbose`. The summary always counts them.
+- When the rule database is an unverified seed (`rules_version` ending in `-seed`), the report header says so.
 - Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
 - Every report states the profile and `rules_version` that were used.
 - JSON output includes a `schema_version` field. Changes to the schema must be backward-compatible or bump the version.
 - The PDF report lists all applications, paths, algorithms, ratings and hints, with a summary page at the top.
-- **Exit codes**: `0` = all green, `1` = at least one yellow, `2` = at least one red, `3` = runtime error.
+- **Exit codes**: `0` = all green, `1` = at least one yellow, `2` = at least one red, `3` = invalid options, unusable rule database, or a failed checker. Skipped and not-found checks do not change the exit code.
 
 ## Security Rules
 
