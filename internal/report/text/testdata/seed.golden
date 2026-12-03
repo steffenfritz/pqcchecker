@@ -2,15 +2,29 @@ pqcchecker 1.2.3, rules 0.0.0-seed, profile nist, openbsd
 WARNING: the rule database is an unverified seed; ratings may be wrong.
 
 ssh
-  GREEN     kex       server: post-quantum key exchange offered
-  YELLOW    kex       curve25519-sha256  server KexAlgorithms
-                      hint: Put mlkem768x25519-sha256 first in KexAlgorithms.
-  YELLOW    kex       ecdh-sha2-nistp256  server KexAlgorithms
-  RED       key       ssh-rsa  1024 bit  /home/u/.ssh/authorized_keys:3  user authorized key
-                      hint: Use at least 3072-bit keys.
-  SKIPPED             /usr/sbin/sshd  sshd -T: permission denied
++---------+-----------+--------------------+----------------------------------------------------+------+
+| RATING  | COMPONENT | ALGORITHM          | WHERE                                              | HINT |
++---------+-----------+--------------------+----------------------------------------------------+------+
+| RED     | key       | ssh-rsa 1024 bit   | /home/u/.ssh/authorized_keys:3 user authorized key | [1]  |
++---------+-----------+--------------------+----------------------------------------------------+------+
+| YELLOW  | kex       | curve25519-sha256  | server KexAlgorithms                               | [2]  |
+| YELLOW  | kex       | ecdh-sha2-nistp256 | server KexAlgorithms                               | [2]  |
++---------+-----------+--------------------+----------------------------------------------------+------+
+| GREEN   | kex       |                    | server: post-quantum key exchange offered          |      |
++---------+-----------+--------------------+----------------------------------------------------+------+
+| INFO    | mac       |                    | server MACs: built-in default                      |      |
++---------+-----------+--------------------+----------------------------------------------------+------+
+| SKIPPED |           |                    | /usr/sbin/sshd sshd -T: permission denied          |      |
++---------+-----------+--------------------+----------------------------------------------------+------+
+[1] Use at least 3072-bit keys.
+[2] Put mlkem768x25519-sha256 first in KexAlgorithms.
 
 tls
-  NOT FOUND           no TLS server found
++-----------+-----------+-----------+---------------------+------+
+| RATING    | COMPONENT | ALGORITHM | WHERE               | HINT |
++-----------+-----------+-----------+---------------------+------+
+| NOT FOUND |           |           | no TLS server found | [1]  |
++-----------+-----------+-----------+---------------------+------+
+[1] Ignore if no TLS server is expected.
 
-summary: 2 green, 2 yellow, 1 red, 0 info, 1 skipped, 1 not found, 0 failed
+summary: 2 green, 2 yellow, 1 red, 1 info, 1 skipped, 1 not found, 0 failed

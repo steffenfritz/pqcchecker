@@ -234,6 +234,7 @@ pqcchecker [--profile nist|bsi|cnsa2] [--only name[,name...]]
 Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (after signature verification exists) and `--probe-localhost`. Checker names so far: `ssh`.
 
 - Default output is a text report on stdout. Ratings are colored only when stdout is a terminal, and never with `--no-color` or `NO_COLOR` set.
+- The text report prints one ASCII table per checker (`RATING`, `COMPONENT`, `ALGORITHM`, `WHERE`, `HINT`). Rows are grouped red → yellow → green → info → skipped → not found → error, separated by lines; each hint is printed once as a numbered footnote below the table.
 - Green findings are listed only with `--verbose`. The summary always counts them.
 - When the rule database is an unverified seed (`rules_version` ending in `-seed`), the report header says so.
 - Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
