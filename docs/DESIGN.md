@@ -1,6 +1,6 @@
 # pqcchecker – Design
 
-A command-line tool that inspects the **local** cryptographic configuration of Linux, FreeBSD and OpenBSD systems and reports how ready it is for post-quantum cryptography (PQC). For each finding it gives a rating and a concrete hint for improving it.
+A command-line tool that inspects the **local** cryptographic configuration of Linux, FreeBSD, OpenBSD and macOS systems and reports how ready it is for post-quantum cryptography (PQC). For each finding it gives a rating and a concrete hint for improving it.
 
 This document describes the overall design. Individual features are specified and changed through OpenSpec (`openspec/specs/`, `openspec/changes/`). If a spec and this document disagree, the spec in `openspec/specs/` wins, and this document should be updated.
 
@@ -23,7 +23,7 @@ This document describes the overall design. Individual features are specified an
 | Topic | Decision |
 |---|---|
 | Language | Go 1.27 or newer, a single statically linked binary (`CGO_ENABLED=0`) |
-| Targets | linux, freebsd, openbsd × amd64, arm64 |
+| Targets | linux, freebsd, openbsd, darwin (macOS) × amd64, arm64 |
 | Dependencies | Prefer the standard library. Add third-party modules only when necessary (e.g. PDF) and only pure Go. |
 | Privileges | Runs without root. Checks that cannot read a file because of missing permissions are reported as `skipped (permission denied)`, never silently dropped. |
 | Rule format | JSON (standard library only, validated by a JSON Schema) |
@@ -208,6 +208,7 @@ This layer tracks changes in guidance that is only published as documents (NIST,
 Implement checks in this priority order:
 
 1. **OpenSSH**: `sshd_config`, `ssh_config` and their `Include`s (KexAlgorithms, Ciphers, MACs, HostKeyAlgorithms, PubkeyAcceptedAlgorithms), host keys, user keys (`~/.ssh/id_*`), `authorized_keys`, and the installed version.
+   *Implemented* (`internal/checks/openssh`): the effective configuration comes from `sshd -T` (server, usually needs root) and `ssh -G` (client), support from `ssh -Q`. Without root, the explicit directives in `sshd_config` (global section and `Include`s) are reported and built-in defaults are marked unknown. Per side there is a summary finding "post-quantum key exchange offered". Only the invoking user's `~/.ssh` is inspected, even as root. Only public key files are read, at most 1 MiB and only regular files. `known_hosts` is not checked yet.
 2. **TLS libraries & system policy**: OpenSSL / LibreSSL / GnuTLS versions, `openssl.cnf`, system crypto policies (`update-crypto-policies` on RHEL/Fedora).
 3. **Web servers**: nginx, Apache httpd, Caddy, lighttpd, OpenBSD `httpd` and `relayd`.
 4. **Mail servers**: Postfix, Exim, OpenSMTPD, Dovecot.
@@ -219,25 +220,27 @@ Implement checks in this priority order:
 10. *Later / optional*: Kerberos, Java keystores, Tor, password hash schemes.
 
 ### Platform notes
-- Config paths differ: Linux mostly uses `/etc`, FreeBSD ports use `/usr/local/etc`, and OpenBSD base daemons use `/etc`.
+- Config paths differ: Linux, OpenBSD and macOS use `/etc` for the base system (on macOS a symlink to `/private/etc`), FreeBSD ports and Intel Homebrew use `/usr/local/etc`, and Apple silicon Homebrew uses `/opt/homebrew/etc`. The base system has priority.
 - Get software versions from the binary (`-V`/`version`) first and from the package manager second (dpkg, rpm, apk, `pkg`, `pkg_info`).
 - Never hard-code a single path. Each checker defines a list of candidate paths per OS.
 
 ## CLI & Output
 
+Implemented:
 ```
-pqcchecker [--format text|json|tsv|xml|pdf] [--output <file>]
-           [--profile nist|bsi|cnsa2]
-           [--only ssh,tls,web,mail,certs,gpg,vpn,dns,disk]
-           [--rules <file>] [--probe-localhost] [--no-color] [--verbose]
+pqcchecker [--profile nist|bsi|cnsa2] [--only name[,name...]]
+           [--verbose] [--no-color] [--version]
 ```
+Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (after signature verification exists) and `--probe-localhost`. Checker names so far: `ssh`.
 
-- Default output is a colored text report on stdout. Color is turned off automatically when stdout is not a TTY.
+- Default output is a text report on stdout. Ratings are colored only when stdout is a terminal, and never with `--no-color` or `NO_COLOR` set.
+- Green findings are listed only with `--verbose`. The summary always counts them.
+- When the rule database is an unverified seed (`rules_version` ending in `-seed`), the report header says so.
 - Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
 - Every report states the profile and `rules_version` that were used.
 - JSON output includes a `schema_version` field. Changes to the schema must be backward-compatible or bump the version.
 - The PDF report lists all applications, paths, algorithms, ratings and hints, with a summary page at the top.
-- **Exit codes**: `0` = all green, `1` = at least one yellow, `2` = at least one red, `3` = runtime error.
+- **Exit codes**: `0` = all green, `1` = at least one yellow, `2` = at least one red, `3` = invalid options, unusable rule database, or a failed checker. Skipped and not-found checks do not change the exit code.
 
 ## Security Rules
 
@@ -266,7 +269,7 @@ pqcchecker [--format text|json|tsv|xml|pdf] [--output <file>]
   gofmt -l .                # must print nothing
   go vet ./...
   go test ./...
-  for os in linux freebsd openbsd; do for arch in amd64 arm64; do
+  for os in linux freebsd openbsd darwin; do for arch in amd64 arm64; do
     CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build ./... ; done; done
   openspec validate --all --strict
   ```

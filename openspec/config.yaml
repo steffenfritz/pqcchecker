@@ -4,7 +4,7 @@ schema: spec-driven
 # Full design: docs/DESIGN.md
 context: |
   pqcchecker: read-only CLI that rates the PQC readiness of local crypto configs.
-  Single static Go binary (CGO_ENABLED=0) for linux, freebsd, openbsd on amd64 and arm64.
+  Single static Go binary (CGO_ENABLED=0) for linux, freebsd, openbsd, darwin (macOS) on amd64 and arm64.
   Standard library preferred; third-party modules only pure Go and only when necessary.
   Never modifies inspected files, no network access by default, no LLM at runtime.
   Never outputs private keys, passphrases, PSKs or other secrets.
@@ -15,7 +15,7 @@ context: |
 rules:
   proposal:
     - State what is out of scope.
-    - Name the affected platforms (Linux, FreeBSD, OpenBSD) and any platform differences.
+    - Name the affected platforms (Linux, FreeBSD, OpenBSD, macOS) and any platform differences.
   specs:
     - Write scenarios for missing-permission and missing-file cases.
     - Write scenarios for each rating profile when ratings are affected.

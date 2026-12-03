@@ -7,23 +7,32 @@ Defines the contract between individual checkers and the rest of the tool: what 
 ## Requirements
 
 ### Requirement: Checker declaration
-Every checker SHALL declare a unique short name (e.g. `ssh`) and the operating systems it applies to, out of `linux`, `freebsd` and `openbsd`.
+Every checker SHALL declare a unique short name (e.g. `ssh`) and the operating systems it applies to, out of `linux`, `freebsd`, `openbsd` and `darwin`.
 
 #### Scenario: Checker not applicable to the current OS
 - **GIVEN** a checker that declares only `linux`
 - **WHEN** the tool decides which checkers to run on OpenBSD
 - **THEN** that checker is not run
 
+#### Scenario: Checker for macOS
+- **GIVEN** a checker that declares `darwin`
+- **WHEN** the tool decides which checkers to run on macOS
+- **THEN** that checker is run
+
 #### Scenario: Duplicate checker name
 - **WHEN** two checkers with the same name are registered
 - **THEN** registration fails with an error naming the duplicate
 
 ### Requirement: Finding contents
-Every finding SHALL contain: the checker name, the file path (and line, if known), the component (`kex`, `signature`, `cipher`, `mac`, `hash` or `key`), the algorithm name as found, the key size if applicable, the rating, the hint text and the rule source IDs.
+Every finding SHALL contain: the checker name, the file path (and line, if known), the component (`kex`, `signature`, `cipher`, `mac`, `hash` or `key`), the algorithm name as found, the key size if applicable, the rating, the hint text, the rule source IDs, and whether it is a summary finding (an overview of several findings, such as "post-quantum key exchange offered").
 
 #### Scenario: Complete finding
 - **WHEN** a checker reports an algorithm found at a known line of a config file
 - **THEN** the finding contains every field listed above, with the line number set
+
+#### Scenario: Summary finding
+- **WHEN** a checker reports an overview of several findings
+- **THEN** that finding is marked as a summary
 
 ### Requirement: Configured, supported and effective state
 A finding SHALL state for which of the states *configured*, *supported* and *effective* it holds. Each state SHALL be true, false or unknown.

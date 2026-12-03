@@ -59,6 +59,7 @@ type Finding struct {
 	Effective  Tristate
 	Hint       string
 	Sources    []string
+	Summary    bool // an overview of several findings; reports always show it
 }
 
 // Registry holds the checkers to run.

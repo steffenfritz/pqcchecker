@@ -345,3 +345,78 @@ func TestDesignExampleLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestOpenSSHNamesKnown checks that every name OpenSSH 10.6 lists in
+// `ssh -Q` has a rule entry in the matching context.
+func TestOpenSSHNamesKnown(t *testing.T) {
+	db, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join("testdata", "openssh-10.6-Q.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctxOf := map[string]Context{
+		"kex": SSHKex, "cipher": SSHCipher, "mac": SSHMAC, "sig": SSHSig, "key": SSHKey,
+		"HostKeyAlgorithms": SSHSig, "PubkeyAcceptedAlgorithms": SSHSig, "CASignatureAlgorithms": SSHSig,
+	}
+	var ctx Context
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimSpace(line)
+		if q, ok := strings.CutPrefix(line, "# "); ok {
+			ctx = ctxOf[q]
+			continue
+		}
+		if r := db.Lookup(ctx, line, 3072, NIST); r.Reason == "unknown algorithm" {
+			t.Errorf("%s: %q has no rule entry", ctx, line)
+		}
+	}
+}
+
+// TestOpenSSHRatings checks one name per row of the rating table in the
+// add-openssh-checker design (D8), under all profiles.
+func TestOpenSSHRatings(t *testing.T) {
+	db, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		ctx              Context
+		name             string
+		keySize          int
+		nist, bsi, cnsa2 Rating
+		pq               bool
+	}{
+		{SSHKex, "mlkem768x25519-sha256", 0, Green, Green, Yellow, true},
+		{SSHKex, "mlkem768nistp256-sha256", 0, Green, Green, Yellow, true},
+		{SSHKex, "sntrup761x25519-sha512@openssh.com", 0, Green, Green, Yellow, true},
+		{SSHKex, "curve25519-sha256", 0, Yellow, Yellow, Yellow, false},
+		{SSHKex, "diffie-hellman-group14-sha1", 0, Red, Red, Red, false},
+		{SSHCipher, "aes256-gcm@openssh.com", 0, Green, Green, Green, false},
+		{SSHCipher, "chacha20-poly1305@openssh.com", 0, Green, Green, Yellow, false},
+		{SSHCipher, "aes128-ctr", 0, Yellow, Yellow, Yellow, false},
+		{SSHCipher, "3des-cbc", 0, Red, Red, Red, false},
+		{SSHMAC, "hmac-sha2-512-etm@openssh.com", 0, Green, Green, Green, false},
+		{SSHMAC, "umac-128-etm@openssh.com", 0, Yellow, Yellow, Yellow, false},
+		{SSHMAC, "umac-64@openssh.com", 0, Red, Red, Red, false},
+		{SSHSig, "ssh-mldsa44-ed25519", 0, Green, Yellow, Yellow, true},
+		{SSHSig, "rsa-sha2-512", 0, Yellow, Yellow, Yellow, false},
+		{SSHSig, "ssh-ed25519-cert-v01@openssh.com", 0, Yellow, Yellow, Yellow, false},
+		{SSHSig, "ssh-rsa", 0, Red, Red, Red, false},
+		{SSHSig, "ssh-dss", 0, Red, Red, Red, false},
+		{SSHKey, "ssh-rsa", 1024, Red, Red, Red, false},
+		{SSHKey, "ssh-rsa", 3072, Yellow, Yellow, Yellow, false},
+		{SSHKey, "ssh-ed25519", 256, Yellow, Yellow, Yellow, false},
+		{SSHKey, "ssh-mldsa44-ed25519", 0, Green, Yellow, Yellow, true},
+		{SSHKey, "ssh-dss", 1024, Red, Red, Red, false},
+	}
+	for _, tt := range tests {
+		for p, want := range map[Profile]Rating{NIST: tt.nist, BSI: tt.bsi, CNSA2: tt.cnsa2} {
+			r := db.Lookup(tt.ctx, tt.name, tt.keySize, p)
+			if r.Rating != want || r.PQ != tt.pq {
+				t.Errorf("%s %s %s: rating %q pq %v, want %q pq %v", tt.ctx, tt.name, p, r.Rating, r.PQ, want, tt.pq)
+			}
+		}
+	}
+}
