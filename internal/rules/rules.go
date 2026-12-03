@@ -392,6 +392,7 @@ type Result struct {
 	AlgorithmID string
 	Name        string // the name as passed to Lookup
 	Component   Component
+	PQ          bool // the algorithm is post-quantum or a PQ hybrid
 	Rating      Rating
 	Hint        string
 	Sources     []string
@@ -413,7 +414,7 @@ func (db *DB) Lookup(ctx Context, name string, keySize int, p Profile) Result {
 		res.Reason = "unknown algorithm"
 		return res
 	}
-	res.AlgorithmID, res.Component, res.Sources = a.ID, a.Component, a.Sources
+	res.AlgorithmID, res.Component, res.Sources, res.PQ = a.ID, a.Component, a.Sources, a.PQ
 	res.Hint = db.hintText(a.Hint, ctx)
 
 	pr := a.Rating
@@ -447,6 +448,9 @@ func findRange(rs []KeySizeRange, size int) KeySizeRange {
 	}
 	return rs[len(rs)-1]
 }
+
+// Hint returns the text of hint id for ctx, falling back to its default.
+func (db *DB) Hint(id string, ctx Context) string { return db.hintText(id, ctx) }
 
 func (db *DB) hintText(id string, ctx Context) string {
 	m := db.Hints[id]

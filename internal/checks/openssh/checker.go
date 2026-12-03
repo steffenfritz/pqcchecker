@@ -1,0 +1,353 @@
+package openssh
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"strings"
+
+	"github.com/steffenfritz/pqcchecker/internal/checks"
+	"github.com/steffenfritz/pqcchecker/internal/rules"
+)
+
+// Checker is the OpenSSH checker.
+type Checker struct{ env Env }
+
+// New returns a checker that reads the system through env.
+func New(env Env) *Checker { return &Checker{env: env} }
+
+func (c *Checker) Name() string { return "ssh" }
+func (c *Checker) OS() []string { return []string{"linux", "freebsd", "openbsd"} }
+
+// algKeywords are the algorithm lists in `sshd -T` / `ssh -G` output, in
+// report order. query is the `ssh -Q` argument on older OpenSSH, which does
+// not accept keyword names.
+type algKeyword struct {
+	kw, name, query string
+	ctx             rules.Context
+}
+
+var algKeywords = []algKeyword{
+	{"kexalgorithms", "KexAlgorithms", "kex", rules.SSHKex},
+	{"ciphers", "Ciphers", "cipher", rules.SSHCipher},
+	{"macs", "MACs", "mac", rules.SSHMAC},
+	{"hostkeyalgorithms", "HostKeyAlgorithms", "key", rules.SSHSig},
+	{"pubkeyacceptedalgorithms", "PubkeyAcceptedAlgorithms", "key", rules.SSHSig},
+	{"casignaturealgorithms", "CASignatureAlgorithms", "sig", rules.SSHSig},
+}
+
+// clientHost matches no real Host block, so `ssh -G` shows the defaults
+// plus global settings.
+const clientHost = "pqcchecker.invalid"
+
+func (c *Checker) Run(ctx context.Context, db *rules.DB, p rules.Profile) []checks.Finding {
+	r := &run{ctx: ctx, env: c.env, db: db, profile: p}
+	in := locate(c.env.FS)
+	r.supported = r.querySupported(in.ssh)
+	r.server(in)
+	r.client(in)
+	r.userKeys()
+	return r.out
+}
+
+// run holds the state of one checker run.
+type run struct {
+	ctx       context.Context
+	env       Env
+	db        *rules.DB
+	profile   rules.Profile
+	supported map[string]map[string]bool // keyword (or "key") -> names; nil if unknown
+	out       []checks.Finding
+}
+
+func (r *run) add(f checks.Finding) {
+	f.Checker = "ssh"
+	if f.Rating == "" {
+		f.Rating = rules.Info
+	}
+	if f.Outcome == "" {
+		f.Outcome = checks.OK
+	}
+	r.out = append(r.out, f)
+}
+
+func (r *run) info(component rules.Component, reason string) {
+	r.add(checks.Finding{Component: component, Reason: reason})
+}
+
+// fileError reports a file that could not be read as skipped.
+func (r *run) fileError(fsPath string, err error) {
+	reason := err.Error()
+	if errors.Is(err, fs.ErrPermission) {
+		reason = "permission denied"
+	}
+	r.add(checks.Finding{Path: "/" + fsPath, Outcome: checks.Skipped, Reason: reason})
+}
+
+func (r *run) querySupported(ssh string) map[string]map[string]bool {
+	if ssh == "" {
+		return nil
+	}
+	m := map[string]map[string]bool{}
+	for _, k := range append(algKeywords, algKeyword{"key", "key", "key", rules.SSHKey}) {
+		// Newer OpenSSH accepts the keyword name and then includes
+		// certificate variants; older versions only know the short query.
+		out, _, err := r.env.Run(r.ctx, "/"+ssh, "-Q", k.name)
+		if err != nil {
+			if out, _, err = r.env.Run(r.ctx, "/"+ssh, "-Q", k.query); err != nil {
+				return nil
+			}
+		}
+		m[k.kw] = parseList(out)
+	}
+	return m
+}
+
+func (r *run) isSupported(kw, name string) checks.Tristate {
+	switch {
+	case r.supported == nil:
+		return checks.Unknown
+	case r.supported[kw][name]:
+		return checks.Yes
+	}
+	return checks.No
+}
+
+// alg reports one algorithm and returns its rule result.
+func (r *run) alg(kw string, ctx rules.Context, name string, keySize int, reason, fsPath string, line int, configured, effective checks.Tristate) rules.Result {
+	res := r.db.Lookup(ctx, name, keySize, r.profile)
+	comp := res.Component
+	if comp == "" {
+		comp = rules.Contexts[ctx]
+	}
+	if res.Reason != "" {
+		reason += ": " + res.Reason
+	}
+	f := checks.Finding{
+		Line: line, Component: comp, Algorithm: name, KeySize: keySize,
+		Rating: res.Rating, Reason: reason,
+		Configured: configured, Supported: r.isSupported(kw, name), Effective: effective,
+		Hint: res.Hint, Sources: res.Sources,
+	}
+	if fsPath != "" {
+		f.Path = "/" + fsPath
+	}
+	r.add(f)
+	return res
+}
+
+func (r *run) server(in install) {
+	if in.sshd == "" {
+		r.add(checks.Finding{Outcome: checks.NotFound, Reason: "OpenSSH server (sshd) not found"})
+		return
+	}
+	conf := r.scan([]configFile{{path.Join(in.serverConf, "sshd_config"), in.serverConf}}, false)
+	out, stderr, err := r.env.Run(r.ctx, "/"+in.sshd, "-T")
+	if err != nil {
+		r.add(checks.Finding{
+			Path: "/" + in.sshd, Outcome: checks.Skipped,
+			Reason: "sshd -T: " + describe(err, stderr) + " (the effective server configuration usually needs root)",
+		})
+		r.fallback(conf, in)
+		return
+	}
+	eff := parseKV(out)
+	r.summary("server", r.effective("server", eff, conf), true)
+	var keys []string
+	for _, k := range eff["hostkey"] {
+		keys = append(keys, strings.TrimPrefix(k, "/")+".pub")
+	}
+	r.keyFiles("server host key", keys)
+}
+
+func (r *run) client(in install) {
+	if in.ssh == "" {
+		r.add(checks.Finding{Outcome: checks.NotFound, Reason: "OpenSSH client (ssh) not found"})
+		return
+	}
+	var files []configFile
+	if r.env.Home != "" {
+		dir := path.Join(r.env.Home, ".ssh")
+		files = append(files, configFile{path.Join(dir, "config"), dir})
+	}
+	files = append(files, configFile{path.Join(in.clientConf, "ssh_config"), in.clientConf})
+	conf := r.scan(files, true)
+	out, stderr, err := r.env.Run(r.ctx, "/"+in.ssh, "-G", clientHost)
+	if err != nil {
+		r.add(checks.Finding{Path: "/" + in.ssh, Outcome: checks.Skipped, Reason: "ssh -G: " + describe(err, stderr)})
+		r.summary("client", nil, false)
+		return
+	}
+	r.summary("client", r.effective("client", parseKV(out), conf), true)
+}
+
+// scan reads the configured state and reports unreadable files.
+func (r *run) scan(files []configFile, client bool) map[string]directive {
+	conf, problems := scanConfig(r.env.FS, files, client)
+	for _, p := range problems {
+		r.fileError(p.path, p.err)
+	}
+	return conf
+}
+
+// effective reports the effective algorithm lists and returns the key
+// exchange results.
+func (r *run) effective(side string, eff map[string][]string, conf map[string]directive) []rules.Result {
+	var kex []rules.Result
+	for _, k := range algKeywords {
+		reason := side + " " + k.name + " (built-in default)"
+		configured, file, line := checks.No, "", 0
+		if d, ok := conf[k.kw]; ok {
+			reason, configured, file, line = side+" "+k.name, checks.Yes, d.file, d.line
+		}
+		for _, name := range eff[k.kw] {
+			res := r.alg(k.kw, k.ctx, name, 0, reason, file, line, configured, checks.Yes)
+			if k.ctx == rules.SSHKex {
+				kex = append(kex, res)
+			}
+		}
+	}
+	return kex
+}
+
+// fallback reports the explicitly configured server algorithms when
+// `sshd -T` is unavailable.
+func (r *run) fallback(conf map[string]directive, in install) {
+	var kex []rules.Result
+	kexKnown := false
+	for _, k := range algKeywords {
+		d, ok := conf[k.kw]
+		if !ok {
+			r.info(rules.Contexts[k.ctx], "server "+k.name+": built-in default; run as root to determine it")
+			continue
+		}
+		names := d.values
+		mod := byte(0)
+		if len(names) > 0 && names[0] != "" && strings.ContainsRune("+-^", rune(names[0][0])) {
+			mod = names[0][0]
+			names = append([]string{names[0][1:]}, names[1:]...)
+		}
+		if mod != '-' {
+			for _, name := range names {
+				res := r.alg(k.kw, k.ctx, name, 0, "server "+k.name, d.file, d.line, checks.Yes, checks.Unknown)
+				if k.ctx == rules.SSHKex {
+					kex = append(kex, res)
+				}
+			}
+		}
+		if mod != 0 {
+			r.info(rules.Contexts[k.ctx], "server "+k.name+": the rest of the list comes from the built-in default; run as root to determine it")
+		}
+		if k.ctx == rules.SSHKex {
+			// A complete explicit list is known. With a modifier, an added
+			// PQ method is still known to be offered.
+			kexKnown = mod == 0 || slicesAnyPQ(kex)
+		}
+	}
+	r.summary("server", kex, kexKnown)
+	keys, _ := fs.Glob(r.env.FS, path.Join(in.serverConf, "ssh_host_*_key.pub"))
+	r.keyFiles("server host key", keys)
+}
+
+func slicesAnyPQ(rs []rules.Result) bool {
+	for _, res := range rs {
+		if res.PQ {
+			return true
+		}
+	}
+	return false
+}
+
+var rank = map[rules.Rating]int{rules.Info: 0, rules.Red: 1, rules.Yellow: 2, rules.Green: 3}
+
+// summary reports whether a post-quantum key exchange is offered. Its
+// rating is the best rating among the offered methods.
+func (r *run) summary(side string, kex []rules.Result, known bool) {
+	f := checks.Finding{Component: rules.Kex, Rating: rules.Info}
+	if !known || len(kex) == 0 {
+		f.Reason = side + ": key exchange list unknown"
+		r.add(f)
+		return
+	}
+	pq := false
+	for _, res := range kex {
+		if rank[res.Rating] > rank[f.Rating] {
+			f.Rating = res.Rating
+		}
+		pq = pq || res.PQ
+	}
+	if pq {
+		f.Reason = side + ": post-quantum key exchange offered"
+	} else {
+		f.Reason = side + ": no post-quantum key exchange offered"
+		f.Hint = r.db.Hint("ssh-kex-add-pq", rules.SSHKex)
+	}
+	r.add(f)
+}
+
+// keyFiles reports every key in the given public key files. Only .pub
+// files are ever opened.
+func (r *run) keyFiles(what string, files []string) {
+	for _, f := range files {
+		if !strings.HasSuffix(f, ".pub") {
+			continue
+		}
+		r.keyFile(what, f, false)
+	}
+}
+
+func (r *run) keyFile(what, fsPath string, perLine bool) {
+	data, err := fs.ReadFile(r.env.FS, fsPath)
+	if err != nil {
+		r.fileError(fsPath, err)
+		return
+	}
+	n := 0
+	for line := range strings.Lines(string(data)) {
+		n++
+		k, ok := parsePubKey(line)
+		if !ok {
+			continue
+		}
+		ln := 0
+		if perLine {
+			ln = n
+		}
+		r.alg("key", rules.SSHKey, k.typ, k.bits, what, fsPath, ln, checks.Unknown, checks.Unknown)
+	}
+}
+
+// userKeys reports the invoking user's public keys and authorized_keys.
+func (r *run) userKeys() {
+	if r.env.Home == "" {
+		return
+	}
+	dir := path.Join(r.env.Home, ".ssh")
+	entries, err := fs.ReadDir(r.env.FS, dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		r.fileError(dir, err)
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		switch {
+		case name == "authorized_keys":
+			r.keyFile("user authorized key", path.Join(dir, name), true)
+		case strings.HasSuffix(name, ".pub") && e.Type().IsRegular():
+			r.keyFile("user key", path.Join(dir, name), false)
+		}
+	}
+}
+
+// describe turns a failed program run into a short reason.
+func describe(err error, stderr []byte) string {
+	if s := firstLine(stderr); s != "" {
+		return fmt.Sprintf("%s (%v)", s, err)
+	}
+	return err.Error()
+}
