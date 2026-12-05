@@ -216,6 +216,7 @@ Implement checks in this priority order:
 3. **Web servers**: nginx, Apache httpd, Caddy, lighttpd, OpenBSD `httpd` and `relayd`.
 4. **Mail servers**: Postfix, Exim, OpenSMTPD, Dovecot.
    *Decided* (2026-12-05): checked from the local configuration only, never over the network. Postfix, Dovecot and OpenSMTPD come first, each as its own change; Exim later. All three build on the shared TLS foundation `internal/tlsconf` (change `add-tls-foundation`), which also serves the later TLS library and web server checkers: it matches the TLS library to the server by install prefix, takes supported groups and cipher suites from `openssl` at runtime (rule database as fallback), expands cipher strings through the library, parses protocol settings, applies the library's default groups, and reports a "post-quantum key exchange offered" summary per TLS endpoint, rated like the SSH summary.
+   *Implemented* (`internal/checks/postfix`): all values from `postconf` (`-x`, `-n`, `-P -x`, `-h`), no root needed. Endpoints are the SMTP server, the SMTP client and every `master.cf` service with TLS overrides. The security level (with the obsolete `*_use_tls`/`*_enforce_tls` fallback) selects the opportunistic or mandatory protocol and cipher settings; level `none` is one red "TLS disabled" finding. Groups come from `tls_eecdh_auto_curves` plus `tls_ffdhe_auto_groups`, server certificates from the `*_cert_file`/`*_chain_files` parameters; key files are never read.
 5. **Certificates on disk**: `/etc/ssl`, `/etc/pki`, `/etc/letsencrypt`, and certificates referenced by the configs checked above. Check the signature algorithm, key type, key size and expiry.
 6. **GnuPG**: keys in user keyrings (GnuPG ≥ 2.5 supports ML-KEM/Kyber composite keys).
 7. **VPN**: WireGuard (is a preshared key set? A PSK adds PQ protection), OpenVPN, strongSwan, Libreswan, OpenBSD `iked`.
@@ -235,7 +236,7 @@ Implemented:
 pqcchecker [--profile nist|bsi|cnsa2] [--only name[,name...]]
            [--verbose] [--no-color] [--version]
 ```
-Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (after signature verification exists) and `--probe-localhost`. Checker names so far: `ssh`.
+Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (after signature verification exists) and `--probe-localhost`. Checker names so far: `ssh`, `postfix`.
 
 - Default output is a text report on stdout. Ratings are colored only when stdout is a terminal, and never with `--no-color` or `NO_COLOR` set.
 - The text report prints one ASCII table per checker (`RATING`, `COMPONENT`, `ALGORITHM`, `WHERE`, `HINT`). Rows are grouped red → yellow → green → info → skipped → not found → error, separated by lines; each hint is printed once as a numbered footnote below the table.
