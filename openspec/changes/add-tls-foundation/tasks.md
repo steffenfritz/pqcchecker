@@ -30,9 +30,11 @@
 
 ## 4. Integration checks
 
-- [ ] 4.1 Run `gofmt -l .`, `go vet ./...`, `golangci-lint run`, `go test ./...` and the eight cross-builds from `docs/DESIGN.md`. Verify that all pass.
-- [ ] 4.2 Run library detection and group listing against the development machine's `/usr/bin/openssl` (LibreSSL) and `/opt/homebrew/bin/openssl` (OpenSSL 4.1) through a temporary test (not committed). Verify that every listed group resolves to a non-`info` rating.
-- [ ] 4.3 Update `docs/DESIGN.md`: component and context tables, "Checks" item 4 with the mail server decisions (local config only; Postfix, Dovecot, OpenSMTPD first; shared TLS foundation). Run `openspec validate add-tls-foundation --strict`. Verify that it passes.
+- [x] 4.1 Run `gofmt -l .`, `go vet ./...`, `golangci-lint run`, `go test ./...` and the eight cross-builds from `docs/DESIGN.md`. Verify that all pass.
+  `golangci-lint` is not installed on the development machine; it runs in CI on the pull request.
+- [x] 4.2 Run library detection and group listing against the development machine's `/usr/bin/openssl` (LibreSSL) and `/opt/homebrew/bin/openssl` (OpenSSL 4.1) through a temporary test (not committed). Verify that every listed group resolves to a non-`info` rating.
+  Result: LibreSSL 3.3.6 (`/usr/bin/openssl`, rule database fallback) gives default groups x25519, secp256r1, secp384r1 and the summary "no post-quantum key exchange offered" (yellow); OpenSSL 4.1.1 (`/opt/homebrew/bin/openssl`, runtime listing) gives X25519MLKEM768 first and "post-quantum key exchange offered" (green). Every listed group and cipher suite is rated.
+- [x] 4.3 Update `docs/DESIGN.md`: component and context tables, "Checks" item 4 with the mail server decisions (local config only; Postfix, Dovecot, OpenSMTPD first; shared TLS foundation). Run `openspec validate add-tls-foundation --strict`. Verify that it passes.
 
 ## Workflow follow-up
 

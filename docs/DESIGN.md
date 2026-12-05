@@ -215,6 +215,7 @@ Implement checks in this priority order:
 2. **TLS libraries & system policy**: OpenSSL / LibreSSL / GnuTLS versions, `openssl.cnf`, system crypto policies (`update-crypto-policies` on RHEL/Fedora).
 3. **Web servers**: nginx, Apache httpd, Caddy, lighttpd, OpenBSD `httpd` and `relayd`.
 4. **Mail servers**: Postfix, Exim, OpenSMTPD, Dovecot.
+   *Decided* (2026-12-05): checked from the local configuration only, never over the network. Postfix, Dovecot and OpenSMTPD come first, each as its own change; Exim later. All three build on the shared TLS foundation `internal/tlsconf` (change `add-tls-foundation`), which also serves the later TLS library and web server checkers: it matches the TLS library to the server by install prefix, takes supported groups and cipher suites from `openssl` at runtime (rule database as fallback), expands cipher strings through the library, parses protocol settings, applies the library's default groups, and reports a "post-quantum key exchange offered" summary per TLS endpoint, rated like the SSH summary.
 5. **Certificates on disk**: `/etc/ssl`, `/etc/pki`, `/etc/letsencrypt`, and certificates referenced by the configs checked above. Check the signature algorithm, key type, key size and expiry.
 6. **GnuPG**: keys in user keyrings (GnuPG ≥ 2.5 supports ML-KEM/Kyber composite keys).
 7. **VPN**: WireGuard (is a preshared key set? A PSK adds PQ protection), OpenVPN, strongSwan, Libreswan, OpenBSD `iked`.
@@ -258,6 +259,8 @@ Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (
 
 - One package per check under `internal/checks/<name>`. Each implements a common `Checker` interface (name, applicable OS, `Run(ctx) []Finding`).
 - Rule database and loader live under `internal/rules`, and the generator under `tools/rulegen`.
+- System access (file system, program runner, file size limit, install prefixes) lives in `internal/sysenv`; checkers never call `os` or `exec` directly.
+- Shared TLS logic for TLS-speaking servers lives in `internal/tlsconf`. It returns findings but is not a checker itself.
 - Output formatters live under `internal/report/<format>`.
 - Write code, comments, identifiers and the user-facing report in English.
 
