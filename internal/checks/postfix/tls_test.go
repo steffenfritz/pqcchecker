@@ -73,9 +73,15 @@ func summaryOf(t *testing.T, fs []checks.Finding) checks.Finding {
 // "Classical groups only".
 func TestPostfix32WithTLS(t *testing.T) {
 	const medium = "HIGH:MEDIUM:+RC4:@STRENGTH"
-	fr := withOpenSSL(t, postfixRun(t, "3.2", map[string]string{"smtpd_use_tls": "yes"}), map[string]string{medium: ecdheSuites})
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withCert := files(map[string]string{"etc/postfix/cert.pem": cert(t, key)})
+	tlsOn := map[string]string{"smtpd_use_tls": "yes", "smtpd_tls_cert_file": "/etc/postfix/cert.pem"}
+	fr := withOpenSSL(t, postfixRun(t, "3.2", tlsOn), map[string]string{medium: ecdheSuites})
 
-	fs := byEndpoint(run(t, files(nil), fr, rules.NIST), "Postfix SMTP server")
+	fs := byEndpoint(run(t, withCert, fr, rules.NIST), serverLabel)
 	if got, want := algs(fs, rules.Protocol), []string{"TLSv1:red", "TLSv1.1:red", "TLSv1.2:yellow", "TLSv1.3:green"}; !slices.Equal(got, want) {
 		t.Errorf("protocols %v, want %v", got, want)
 	}
@@ -89,7 +95,7 @@ func TestPostfix32WithTLS(t *testing.T) {
 		}
 	}
 
-	fs = byEndpoint(run(t, files(nil), withOpenSSL(t, postfixRun(t, "3.2", map[string]string{"smtpd_use_tls": "yes"}), map[string]string{medium: ecdheSuites}), rules.CNSA2), "Postfix SMTP server")
+	fs = byEndpoint(run(t, withCert, withOpenSSL(t, postfixRun(t, "3.2", tlsOn), map[string]string{medium: ecdheSuites}), rules.CNSA2), serverLabel)
 	if got, want := algs(fs, rules.Kex), []string{"X25519:red", "X448:yellow", "prime256v1:red", "secp521r1:yellow", "secp384r1:yellow"}; !slices.Equal(got, want) {
 		t.Errorf("groups %v, want %v", got, want)
 	}
@@ -125,12 +131,12 @@ func TestPostfix311(t *testing.T) {
 	}
 
 	all := run(t, files(nil), newRun(map[string]string{"smtp_tls_security_level": "verify"}), rules.BSI)
-	client := byEndpoint(all, "Postfix SMTP client")
+	client := byEndpoint(all, clientLabel)
 	if got, want := algs(client, rules.Protocol), []string{"TLSv1.2:yellow", "TLSv1.3:green"}; !slices.Equal(got, want) {
 		t.Errorf("mandatory client protocols %v, want %v", got, want)
 	}
 
-	server := byEndpoint(all, "Postfix SMTP server")
+	server := byEndpoint(all, serverLabel)
 	if got := algs(server, rules.Protocol); len(got) != 4 {
 		t.Errorf("opportunistic server protocols %v", got)
 	}
@@ -162,7 +168,7 @@ func TestPostfix311(t *testing.T) {
 	}
 
 	// Spec scenario "Groups left to OpenSSL".
-	empty := byEndpoint(run(t, files(nil), newRun(map[string]string{"tls_eecdh_auto_curves": "", "tls_ffdhe_auto_groups": ""}), rules.NIST), "Postfix SMTP server")
+	empty := byEndpoint(run(t, files(nil), newRun(map[string]string{"tls_eecdh_auto_curves": "", "tls_ffdhe_auto_groups": ""}), rules.NIST), serverLabel)
 	found := false
 	for _, f := range empty {
 		if strings.Contains(f.Reason, "tls_config_file") {
@@ -209,7 +215,7 @@ func TestCertificates(t *testing.T) {
 		"etc/postfix/locked.pem": "\x00",
 		"etc/postfix/key.pem":    "\x00",
 	}), fr, rules.BSI)
-	fs := byEndpoint(all, "Postfix SMTP server")
+	fs := byEndpoint(all, serverLabel)
 
 	keys := algs(fs, rules.Key)
 	if want := []string{"rsaEncryption:red", "id-ecPublicKey:yellow"}; !slices.Equal(keys, want) {

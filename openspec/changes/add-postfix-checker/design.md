@@ -32,12 +32,12 @@ Alternative considered: parsing `main.cf` directly. Rejected: defaults, `$name` 
 - **SMTP server** (`smtpd`, values from `main.cf`).
 - **One endpoint per `master.cf` smtpd service** that `postconf -P` shows with at least one `smtpd_tls_*`/`tls_*` override, e.g. `submission/inet`. Its values are the `main.cf` values overlaid with the overrides; findings for overridden values name `master.cf`.
 - **SMTP client** (`smtp`, values from `main.cf`; `master.cf` overrides of smtp services are applied the same way).
-Each endpoint gets the label used as `Where.Endpoint`, e.g. "Postfix SMTP server", "Postfix submission/inet", "Postfix SMTP client".
+Each endpoint gets the label used as `Where.Endpoint`: "Postfix SMTP server (main.cf defaults)", "Postfix submission/inet", "Postfix SMTP client (main.cf defaults)". The main.cf labels say "defaults" because a `master.cf` override, e.g. on `smtp/inet`, can enable TLS where the main.cf value has none (review finding).
 
 ### D4: Security level
 Server: `smtpd_tls_security_level`; if empty, `smtpd_enforce_tls = yes` → `encrypt`, `smtpd_use_tls = yes` → `may`, else `none`. Client: `smtp_tls_security_level`; if empty, `smtp_enforce_tls = yes` → `encrypt`, `smtp_use_tls = yes` → `may`, else `none`. Client levels `encrypt`, `dane`, `dane-only`, `fingerprint`, `verify`, `secure` are mandatory; `may` is opportunistic. `smtpd_tls_wrappermode = yes` on a service means TLS is always on and mandatory.
 - `none` → one red finding (`tls-version` name `none`, D7) with reason "TLS disabled", and no other TLS findings for that endpoint.
-- Server with `may`/`encrypt` but no certificate configured (all certificate parameters empty) → one info finding "no server certificate configured: Postfix cannot offer TLS"; the TLS findings are still reported, because the admin's intent is TLS.
+- Server with `may`/`encrypt` but no certificate configured (all certificate parameters empty) → one info finding "no server certificate configured: Postfix cannot offer TLS"; the TLS settings are still rated, because the admin's intent is TLS, but there is no post-quantum summary, since no key exchange can happen (review finding).
 
 ### D5: Protocols and cipher suites
 Opportunistic levels use `*_tls_protocols` and `*_tls_ciphers` (+ `*_tls_exclude_ciphers`); mandatory levels use `*_tls_mandatory_protocols` and `*_tls_mandatory_ciphers` (+ both exclusion lists). The cipher string passed to `tlsconf.CipherString` is `tls_<grade>_cipherlist` followed by `:!<element>` for each exclusion element. An unknown grade gives one info finding. TLS 1.3 suites: `tlsconf.TLS13Suites(nil)` (library default).

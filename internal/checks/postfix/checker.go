@@ -23,11 +23,18 @@ func (c *Checker) OS() []string { return []string{"linux", "freebsd", "openbsd",
 
 // endpoint is one place where Postfix speaks TLS (design D3).
 type endpoint struct {
-	label   string            // e.g. "Postfix SMTP server"
-	prefix  string            // "smtpd_" (server) or "smtp_" (client)
-	service string            // master.cf "service/type", "" for main.cf
-	over    map[string]string // master.cf overrides
+	label  string            // e.g. "Postfix submission/inet"
+	prefix string            // "smtpd_" (server) or "smtp_" (client)
+	over   map[string]string // master.cf overrides
 }
+
+// The main.cf endpoints hold the defaults for every service without its
+// own overrides; the label says so, because a master.cf override (e.g. on
+// smtp/inet) can enable TLS where the main.cf default has none.
+const (
+	serverLabel = "Postfix SMTP server (main.cf defaults)"
+	clientLabel = "Postfix SMTP client (main.cf defaults)"
+)
 
 func (e endpoint) server() bool { return e.prefix == "smtpd_" }
 
@@ -49,7 +56,7 @@ func (c conf) value(e endpoint, name string) (v, path string, ok bool) {
 // one overriding only smtp_* parameters a client; tls_* overrides alone
 // count as a server for inet and pass services.
 func (c conf) endpoints() []endpoint {
-	eps := []endpoint{{label: "Postfix SMTP server", prefix: "smtpd_"}}
+	eps := []endpoint{{label: serverLabel, prefix: "smtpd_"}}
 	svcs := make([]string, 0, len(c.service))
 	for s := range c.service {
 		svcs = append(svcs, s)
@@ -65,7 +72,7 @@ func (c conf) endpoints() []endpoint {
 			}
 			return false
 		}
-		e := endpoint{label: "Postfix " + s, service: s, over: over}
+		e := endpoint{label: "Postfix " + s, over: over}
 		_, typ, _ := strings.Cut(s, "/")
 		switch {
 		case has("smtpd_"), !has("smtp_") && (typ == "inet" || typ == "pass"):
@@ -76,7 +83,7 @@ func (c conf) endpoints() []endpoint {
 		}
 		eps = append(eps, e)
 	}
-	return append(eps, endpoint{label: "Postfix SMTP client", prefix: "smtp_"})
+	return append(eps, endpoint{label: clientLabel, prefix: "smtp_"})
 }
 
 // clientMandatory are the client levels that require TLS.
@@ -148,12 +155,15 @@ func (c conf) rate(ctx context.Context, env sysenv.Env, r tlsconf.Rater, e endpo
 	if level == "none" {
 		return []checks.Finding{r.NoTLS(w)}
 	}
-	var out []checks.Finding
-	if e.server() && len(c.certFiles(e)) == 0 {
-		out = append(out, checks.Finding{Checker: "postfix", Rating: rules.Info, Outcome: checks.OK,
-			Reason: e.label + ": no server certificate configured: Postfix cannot offer TLS"})
+	return c.rateTLS(ctx, env, r, e, mandatory)
+}
+
+func info(e endpoint, path, reason string) checks.Finding {
+	f := checks.Finding{Checker: "postfix", Rating: rules.Info, Outcome: checks.OK, Reason: e.label + ": " + reason}
+	if path != "" {
+		f.Path = "/" + path
 	}
-	return append(out, c.rateTLS(ctx, env, r, e, mandatory)...)
+	return f
 }
 
 func configured(path string) checks.Tristate {
@@ -196,8 +206,7 @@ func (c conf) rateTLS(ctx context.Context, env sysenv.Env, r tlsconf.Rater, e en
 		}
 		out = append(out, r.CipherString(ctx, w, list)...)
 	} else {
-		out = append(out, checks.Finding{Checker: "postfix", Path: pathOf(w), Rating: rules.Info, Outcome: checks.OK,
-			Reason: e.label + ": unknown cipher grade " + grade})
+		out = append(out, info(e, w.Path, "unknown cipher grade "+grade))
 	}
 	out = append(out, r.TLS13Suites(tlsconf.Where{Checker: "postfix", Endpoint: e.label}, nil)...)
 
@@ -209,27 +218,26 @@ func (c conf) rateTLS(ctx context.Context, env sysenv.Env, r tlsconf.Rater, e en
 	}
 	value := strings.TrimSpace(curves + " " + ffdhe)
 	if value == "" {
-		reason := ": TLS groups left to OpenSSL; an OpenSSL configuration (tls_config_file) may override the library default"
+		reason := "TLS groups left to OpenSSL; an OpenSSL configuration (tls_config_file) may override the library default"
 		if !haveCurves {
-			reason = ": this Postfix has no tls_eecdh_auto_curves; the library default groups are assumed"
+			reason = "this Postfix has no tls_eecdh_auto_curves; the library default groups are assumed"
 		}
-		out = append(out, checks.Finding{Checker: "postfix", Rating: rules.Info, Outcome: checks.OK, Reason: e.label + reason})
+		out = append(out, info(e, "", reason))
 	}
 	gf, groups := r.Groups(gw, value)
 	out = append(out, gf...)
 
 	if e.server() {
+		certs := c.certFiles(e)
+		if len(certs) == 0 {
+			// Without a certificate Postfix offers no STARTTLS, so there is
+			// no key exchange to summarize; the settings above show intent.
+			return append(out, info(e, "", "no server certificate configured: Postfix cannot offer TLS"))
+		}
 		cw := tlsconf.Where{Checker: "postfix", Endpoint: e.label}
-		for _, f := range c.certFiles(e) {
+		for _, f := range certs {
 			out = append(out, r.Certificates(env.FS, cw, f)...)
 		}
 	}
 	return append(out, r.Summary(tlsconf.Where{Checker: "postfix", Endpoint: e.label}, groups, versions))
-}
-
-func pathOf(w tlsconf.Where) string {
-	if w.Path == "" {
-		return ""
-	}
-	return "/" + w.Path
 }

@@ -63,8 +63,8 @@ func TestEndpoints(t *testing.T) {
 	for _, e := range c.endpoints() {
 		got = append(got, e.label+"="+e.prefix)
 	}
-	want := []string{"Postfix SMTP server=smtpd_", "Postfix relay/unix (client)=smtp_", "Postfix smtpd/pass=smtpd_",
-		"Postfix submission/inet=smtpd_", "Postfix SMTP client=smtp_"}
+	want := []string{serverLabel + "=smtpd_", "Postfix relay/unix (client)=smtp_", "Postfix smtpd/pass=smtpd_",
+		"Postfix submission/inet=smtpd_", clientLabel + "=smtp_"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
@@ -109,7 +109,7 @@ func TestLevel(t *testing.T) {
 func TestDefaultWithoutTLS(t *testing.T) {
 	for _, p := range rules.Profiles {
 		fs := run(t, nil, postfixRun(t, "3.2", nil), p)
-		for _, label := range []string{"Postfix SMTP server", "Postfix SMTP client"} {
+		for _, label := range []string{serverLabel, clientLabel} {
 			got := byEndpoint(fs, label)
 			if len(got) != 1 || got[0].Algorithm != "none" || got[0].Component != rules.Protocol ||
 				got[0].Rating != rules.Red || !strings.Contains(got[0].Reason, "TLS disabled") || got[0].Hint == "" {
@@ -119,8 +119,10 @@ func TestDefaultWithoutTLS(t *testing.T) {
 				t.Errorf("%s: default level should be unconfigured without path: %+v", label, got[0])
 			}
 		}
+		// Without a certificate there is no STARTTLS: an info, never a summary.
 		sub := byEndpoint(fs, "Postfix submission/inet")
-		if len(sub) == 0 || !strings.Contains(sub[0].Reason, "no server certificate configured") {
+		noCert := slices.ContainsFunc(sub, func(f checks.Finding) bool { return strings.Contains(f.Reason, "no server certificate configured") })
+		if !noCert || slices.ContainsFunc(sub, func(f checks.Finding) bool { return f.Summary }) {
 			t.Errorf("%s submission: %+v", p, sub)
 		}
 	}

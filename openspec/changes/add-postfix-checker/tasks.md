@@ -21,7 +21,8 @@
 - [x] 3.2 Run `pqcchecker --only postfix` on the development machine (Postfix 3.2.2, TLS off by default). Verify that the report shows the red "TLS disabled" server finding and the submission endpoint from `master.cf`.
   Result (only `postconf` and `/usr/bin/openssl` were run, nothing was started): server and client red "TLS disabled"; `submission/inet` (`encrypt`) with TLS 1.0/1.1 and 35 weak suites red (incl. anonymous ADH suites, which the 3.2 `tls_medium_cipherlist` does not exclude), classical groups, summary "no post-quantum key exchange offered", and the info "no server certificate configured"; exit code 2.
 - [x] 3.3 Update README (status, checker list) and DESIGN.md ("Checks" item 4, checker names). Run `openspec validate add-postfix-checker --strict`. Verify that it passes.
-- [ ] 3.4 Run `/ponytail-review` on the diff and fix its findings.
+- [x] 3.4 Run `/ponytail-review` on the diff and fix its findings.
+  Fixed: no summary for a server without certificate (was a false green/yellow); main.cf endpoints labelled "(main.cf defaults)"; unused `endpoint.service` removed; one `info` helper for the checker's own info findings.
 
 ## Workflow follow-up
 

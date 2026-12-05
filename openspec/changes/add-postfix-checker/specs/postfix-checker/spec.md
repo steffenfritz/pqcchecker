@@ -8,7 +8,7 @@ The checker SHALL report the SMTP server, the SMTP client, and each `master.cf` 
 #### Scenario: Submission service with an override
 - **GIVEN** `main.cf` leaves `smtpd_tls_security_level` at `may` and `master.cf` sets `-o smtpd_tls_security_level=encrypt` for `submission/inet`
 - **WHEN** the checker runs
-- **THEN** there are findings for the endpoints "Postfix SMTP server" and "Postfix submission/inet", and the submission endpoint uses the mandatory protocol and cipher settings
+- **THEN** there are findings for the endpoints "Postfix SMTP server (main.cf defaults)" and "Postfix submission/inet", and the submission endpoint uses the mandatory protocol and cipher settings
 
 #### Scenario: No master.cf overrides
 - **GIVEN** `postconf -P` prints no TLS-related override
@@ -31,7 +31,7 @@ The checker SHALL determine each endpoint's security level from the `*_tls_secur
 #### Scenario: TLS wanted but no certificate
 - **GIVEN** `smtpd_tls_security_level = may` and no server certificate parameter is set
 - **WHEN** the checker runs
-- **THEN** an info finding says that Postfix cannot offer TLS without a certificate, and the TLS findings are still reported
+- **THEN** an info finding says that Postfix cannot offer TLS without a certificate, the TLS settings are still rated, and no post-quantum summary is reported for that endpoint
 
 ### Requirement: Protocols and cipher suites by level
 The checker SHALL rate the protocol versions and TLS 1.2 cipher suites that match the endpoint's level: the opportunistic parameters for `may`, the mandatory parameters for mandatory levels, with the exclusion lists applied to the cipher grade's cipher list. It SHALL rate the library's default TLS 1.3 cipher suites.
