@@ -30,7 +30,7 @@
         ],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
-          "component": { "enum": ["kex", "signature", "cipher", "mac", "hash", "key"] },
+          "component": { "enum": ["kex", "signature", "cipher", "mac", "hash", "key", "protocol"] },
           "pq": { "type": "boolean" },
           "hybrid": { "type": "boolean" },
           "names": {
@@ -106,7 +106,7 @@
   },
   "$defs": {
     "context": {
-      "enum": ["ssh-kex", "ssh-sig", "ssh-key", "ssh-cipher", "ssh-mac", "tls-group", "tls-sigalg", "tls-cipher", "x509-sig", "x509-key", "gpg-key"]
+      "enum": ["ssh-kex", "ssh-sig", "ssh-key", "ssh-cipher", "ssh-mac", "tls-group", "tls-sigalg", "tls-cipher", "tls-version", "x509-sig", "x509-key", "gpg-key"]
     },
     "ratingValue": { "enum": ["green", "yellow", "red", "info"] },
     "rating": {

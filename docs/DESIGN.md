@@ -76,7 +76,7 @@ The file has four top-level sections:
 
 1. **`meta`**: `schema_version`, `rules_version`, `published` date, and `sources` (ID → reference).
 2. **`algorithms`**: one entry per algorithm with a **program-independent ID**. Each entry has:
-   - `component` (kex / signature / cipher / mac / hash / key),
+   - `component` (kex / signature / cipher / mac / hash / key / protocol),
    - `pq` and `hybrid` flags,
    - `names` per context (see Contexts below),
    - `rating` per profile, or `rating_by_keysize` for RSA/DH/DSA,
@@ -99,6 +99,7 @@ A context is a program plus the role a name has there. The same name can mean di
 | `tls-group` | kex | TLS supported groups |
 | `tls-sigalg` | signature | TLS signature algorithms |
 | `tls-cipher` | cipher | TLS cipher suites |
+| `tls-version` | protocol | SSL/TLS protocol versions |
 | `x509-sig` | signature | certificate signature algorithm |
 | `x509-key` | key | certificate public key algorithm |
 | `gpg-key` | key | GnuPG key algorithms |
@@ -239,7 +240,7 @@ Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (
 - The text report prints one ASCII table per checker (`RATING`, `COMPONENT`, `ALGORITHM`, `WHERE`, `HINT`). Rows are grouped red → yellow → green → info → skipped → not found → error, separated by lines; each hint is printed once as a numbered footnote below the table.
 - Green findings are listed only with `--verbose`. The summary always counts them.
 - When the rule database is an unverified seed (`rules_version` ending in `-seed`), the report header says so.
-- Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
+- Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key / protocol), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
 - Every report states the profile and `rules_version` that were used.
 - JSON output includes a `schema_version` field. Changes to the schema must be backward-compatible or bump the version.
 - The PDF report lists all applications, paths, algorithms, ratings and hints, with a summary page at the top.
