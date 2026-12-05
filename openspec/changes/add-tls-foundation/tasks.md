@@ -21,8 +21,10 @@
   Also: a leading `-` is rejected (openssl would parse it as an option); TLS 1.3 suites in the expansion are dropped and rated through `Rater.TLS13Suites` (configured list, else the library's default suites from the `ciphers -v ALL` listing). `Where` and `Rater` (`rate.go`) carry endpoint, file, line and configured state for every finding.
 - [x] 3.4 Protocol parsers for Postfix, Dovecot and libtls syntax (D6, spec "Protocol versions"). Verify with table-driven tests for every scenario, including `ANY`, `all`, `legacy`, mixed case and an unknown keyword, and ratings under all three profiles.
   Also: explicitly configured versions the library lacks (e.g. `SSLv3`) are kept and reported with supported and effective state `no`; keywords such as `all` expand only to supported versions. libtls `tlsv1` follows the current man page (TLS 1.2 and 1.3); older libtls releases meant TLS 1.0 to 1.2.
-- [ ] 3.5 Effective groups and aliases (D7, spec "Effective TLS groups"). Verify with tests for configured groups under `nist` and `cnsa2`, an alias, library defaults by version, and an unknown default.
-- [ ] 3.6 Post-quantum key exchange summary (D8, spec "Post-quantum key exchange summary"). Verify with tests for hybrid offered, TLS 1.3 disabled, library too old, assumed library match, and unknown groups.
+- [x] 3.5 Effective groups and aliases (D7, spec "Effective TLS groups"). Verify with tests for configured groups under `nist` and `cnsa2`, an alias, library defaults by version, and an unknown default.
+  Also: the OpenSSL 3.5 syntax (`?`, `*`, `/`, `-`, `DEFAULT`) plus Postfix separators (commas, whitespace); duplicates and aliases are reported once.
+- [x] 3.6 Post-quantum key exchange summary (D8, spec "Post-quantum key exchange summary"). Verify with tests for hybrid offered, TLS 1.3 disabled, library too old, assumed library match, and unknown groups.
+  `Groups` returns every listed group, including unsupported ones, so `Summary` can say that the library is too old.
 - [ ] 3.7 Certificate inspection (D9, spec "Certificate inspection"). Generate fixtures with Go in a test helper (RSA 2048/3072, ECDSA P-256/P-384, Ed25519, ML-DSA-65 if `crypto/x509` supports it, otherwise a fixed DER fixture with that OID; a SHA-1 signed certificate; a file with a private key block and two certificates). Verify all scenarios, including a test that asserts no finding field contains any substring of the private key block, a missing file, a `0000` file (skipped when running as root), a FIFO and an oversized file.
 
 ## 4. Integration checks
