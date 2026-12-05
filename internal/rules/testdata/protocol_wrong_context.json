@@ -1,0 +1,1 @@
+{"meta":{"schema_version":1,"rules_version":"t","sources":{"s":"S"}},"algorithms":[{"id":"tls13","component":"protocol","names":{"tls-cipher":["TLSv1.3"]},"rating":"green","sources":["s"]}],"hints":{"h":{"default":"H"}}}

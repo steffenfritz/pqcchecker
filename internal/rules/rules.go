@@ -35,6 +35,10 @@ const (
 
 var ratings = []Rating{Green, Yellow, Red, Info}
 
+// Rank orders ratings for summaries, which take the best rating offered:
+// green beats yellow beats red beats info.
+var Rank = map[Rating]int{Info: 0, Red: 1, Yellow: 2, Green: 3}
+
 // Component is the cryptographic role of an algorithm.
 type Component string
 
@@ -45,9 +49,10 @@ const (
 	MAC       Component = "mac"
 	Hash      Component = "hash"
 	Key       Component = "key"
+	Protocol  Component = "protocol" // protocol versions, e.g. TLSv1.2
 )
 
-var components = []Component{Kex, Signature, Cipher, MAC, Hash, Key}
+var components = []Component{Kex, Signature, Cipher, MAC, Hash, Key, Protocol}
 
 // Profile selects which guidance the ratings follow.
 type Profile string
@@ -78,23 +83,24 @@ func ParseProfile(s string) (Profile, error) {
 type Context string
 
 const (
-	SSHKex    Context = "ssh-kex"    // KexAlgorithms
-	SSHSig    Context = "ssh-sig"    // HostKeyAlgorithms, PubkeyAcceptedAlgorithms, CASignatureAlgorithms
-	SSHKey    Context = "ssh-key"    // key files, authorized_keys, known_hosts
-	SSHCipher Context = "ssh-cipher" // Ciphers
-	SSHMAC    Context = "ssh-mac"    // MACs
-	TLSGroup  Context = "tls-group"  // supported groups
-	TLSSigAlg Context = "tls-sigalg" // signature algorithms
-	TLSCipher Context = "tls-cipher" // cipher suites
-	X509Sig   Context = "x509-sig"   // certificate signature algorithm
-	X509Key   Context = "x509-key"   // certificate public key algorithm
-	GPGKey    Context = "gpg-key"    // GnuPG key algorithms
+	SSHKex     Context = "ssh-kex"     // KexAlgorithms
+	SSHSig     Context = "ssh-sig"     // HostKeyAlgorithms, PubkeyAcceptedAlgorithms, CASignatureAlgorithms
+	SSHKey     Context = "ssh-key"     // key files, authorized_keys, known_hosts
+	SSHCipher  Context = "ssh-cipher"  // Ciphers
+	SSHMAC     Context = "ssh-mac"     // MACs
+	TLSGroup   Context = "tls-group"   // supported groups
+	TLSSigAlg  Context = "tls-sigalg"  // signature algorithms
+	TLSCipher  Context = "tls-cipher"  // cipher suites
+	TLSVersion Context = "tls-version" // SSL/TLS protocol versions
+	X509Sig    Context = "x509-sig"    // certificate signature algorithm
+	X509Key    Context = "x509-key"    // certificate public key algorithm
+	GPGKey     Context = "gpg-key"     // GnuPG key algorithms
 )
 
 // Contexts maps every known context to the component of its names.
 var Contexts = map[Context]Component{
 	SSHKex: Kex, SSHSig: Signature, SSHKey: Key, SSHCipher: Cipher, SSHMAC: MAC,
-	TLSGroup: Kex, TLSSigAlg: Signature, TLSCipher: Cipher,
+	TLSGroup: Kex, TLSSigAlg: Signature, TLSCipher: Cipher, TLSVersion: Protocol,
 	X509Sig: Signature, X509Key: Key,
 	GPGKey: Key,
 }

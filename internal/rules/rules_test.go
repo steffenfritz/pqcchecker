@@ -63,6 +63,7 @@ func TestLoadInvalid(t *testing.T) {
 		{"dangling_source.json", []string{`algorithm "a"`, `unknown source "nope"`}},
 		{"unknown_context.json", []string{`algorithm "a"`, `unknown context "ssh"`}},
 		{"context_mismatch.json", []string{`algorithm "a"`, `context "ssh-mac" is for component "mac", entry has "kex"`}},
+		{"protocol_wrong_context.json", []string{`algorithm "tls13"`, `context "tls-cipher" is for component "cipher", entry has "protocol"`}},
 		{"unknown_feature.json", []string{`software "openssh"`, `feature "nope" is not an algorithm id`}},
 		{"hint_bad_context.json", []string{`hint "h"`, `unknown context "sshh"`}},
 	}

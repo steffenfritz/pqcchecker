@@ -76,7 +76,7 @@ The file has four top-level sections:
 
 1. **`meta`**: `schema_version`, `rules_version`, `published` date, and `sources` (ID → reference).
 2. **`algorithms`**: one entry per algorithm with a **program-independent ID**. Each entry has:
-   - `component` (kex / signature / cipher / mac / hash / key),
+   - `component` (kex / signature / cipher / mac / hash / key / protocol),
    - `pq` and `hybrid` flags,
    - `names` per context (see Contexts below),
    - `rating` per profile, or `rating_by_keysize` for RSA/DH/DSA,
@@ -99,6 +99,7 @@ A context is a program plus the role a name has there. The same name can mean di
 | `tls-group` | kex | TLS supported groups |
 | `tls-sigalg` | signature | TLS signature algorithms |
 | `tls-cipher` | cipher | TLS cipher suites |
+| `tls-version` | protocol | SSL/TLS protocol versions |
 | `x509-sig` | signature | certificate signature algorithm |
 | `x509-key` | key | certificate public key algorithm |
 | `gpg-key` | key | GnuPG key algorithms |
@@ -214,6 +215,7 @@ Implement checks in this priority order:
 2. **TLS libraries & system policy**: OpenSSL / LibreSSL / GnuTLS versions, `openssl.cnf`, system crypto policies (`update-crypto-policies` on RHEL/Fedora).
 3. **Web servers**: nginx, Apache httpd, Caddy, lighttpd, OpenBSD `httpd` and `relayd`.
 4. **Mail servers**: Postfix, Exim, OpenSMTPD, Dovecot.
+   *Decided* (2026-12-05): checked from the local configuration only, never over the network. Postfix, Dovecot and OpenSMTPD come first, each as its own change; Exim later. All three build on the shared TLS foundation `internal/tlsconf` (change `add-tls-foundation`), which also serves the later TLS library and web server checkers: it matches the TLS library to the server by install prefix, takes supported groups and cipher suites from `openssl` at runtime (rule database as fallback), expands cipher strings through the library, parses protocol settings, applies the library's default groups, and reports a "post-quantum key exchange offered" summary per TLS endpoint, rated like the SSH summary.
 5. **Certificates on disk**: `/etc/ssl`, `/etc/pki`, `/etc/letsencrypt`, and certificates referenced by the configs checked above. Check the signature algorithm, key type, key size and expiry.
 6. **GnuPG**: keys in user keyrings (GnuPG ≥ 2.5 supports ML-KEM/Kyber composite keys).
 7. **VPN**: WireGuard (is a preshared key set? A PSK adds PQ protection), OpenVPN, strongSwan, Libreswan, OpenBSD `iked`.
@@ -239,7 +241,7 @@ Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (
 - The text report prints one ASCII table per checker (`RATING`, `COMPONENT`, `ALGORITHM`, `WHERE`, `HINT`). Rows are grouped red → yellow → green → info → skipped → not found → error, separated by lines; each hint is printed once as a numbered footnote below the table.
 - Green findings are listed only with `--verbose`. The summary always counts them.
 - When the rule database is an unverified seed (`rules_version` ending in `-seed`), the report header says so.
-- Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
+- Every finding contains: check/application, file path (and line, if known), component (kex / signature / cipher / mac / hash / key / protocol), algorithm, key size, rating, configured/supported/effective, hint, and rule source.
 - Every report states the profile and `rules_version` that were used.
 - JSON output includes a `schema_version` field. Changes to the schema must be backward-compatible or bump the version.
 - The PDF report lists all applications, paths, algorithms, ratings and hints, with a summary page at the top.
@@ -257,6 +259,8 @@ Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (
 
 - One package per check under `internal/checks/<name>`. Each implements a common `Checker` interface (name, applicable OS, `Run(ctx) []Finding`).
 - Rule database and loader live under `internal/rules`, and the generator under `tools/rulegen`.
+- System access (file system, program runner, file size limit, install prefixes) lives in `internal/sysenv`; checkers never call `os` or `exec` directly.
+- Shared TLS logic for TLS-speaking servers lives in `internal/tlsconf`. It returns findings but is not a checker itself.
 - Output formatters live under `internal/report/<format>`.
 - Write code, comments, identifiers and the user-facing report in English.
 
