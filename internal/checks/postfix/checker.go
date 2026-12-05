@@ -1,0 +1,170 @@
+package postfix
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/steffenfritz/pqcchecker/internal/checks"
+	"github.com/steffenfritz/pqcchecker/internal/rules"
+	"github.com/steffenfritz/pqcchecker/internal/sysenv"
+	"github.com/steffenfritz/pqcchecker/internal/tlsconf"
+)
+
+// Checker is the Postfix checker.
+type Checker struct{ env sysenv.Env }
+
+// New returns a checker that reads the system through env.
+func New(env sysenv.Env) *Checker { return &Checker{env: env} }
+
+func (c *Checker) Name() string { return "postfix" }
+func (c *Checker) OS() []string { return []string{"linux", "freebsd", "openbsd", "darwin"} }
+
+// endpoint is one place where Postfix speaks TLS (design D3).
+type endpoint struct {
+	label   string            // e.g. "Postfix SMTP server"
+	prefix  string            // "smtpd_" (server) or "smtp_" (client)
+	service string            // master.cf "service/type", "" for main.cf
+	over    map[string]string // master.cf overrides
+}
+
+func (e endpoint) server() bool { return e.prefix == "smtpd_" }
+
+// value returns the effective value of name for e, where it is set (FS
+// path, "" for a built-in default) and whether it exists in this Postfix.
+func (c conf) value(e endpoint, name string) (v, path string, ok bool) {
+	if v, ok := e.over[name]; ok {
+		return v, c.dir + "/master.cf", true
+	}
+	v, ok = c.values[name]
+	if c.set[name] {
+		path = c.dir + "/main.cf"
+	}
+	return v, path, ok
+}
+
+// endpoints lists the server, each master.cf service with TLS overrides,
+// and the client. A service overriding smtpd_* parameters is a server,
+// one overriding only smtp_* parameters a client; tls_* overrides alone
+// count as a server for inet and pass services.
+func (c conf) endpoints() []endpoint {
+	eps := []endpoint{{label: "Postfix SMTP server", prefix: "smtpd_"}}
+	svcs := make([]string, 0, len(c.service))
+	for s := range c.service {
+		svcs = append(svcs, s)
+	}
+	sort.Strings(svcs)
+	for _, s := range svcs {
+		over := c.service[s]
+		has := func(prefix string) bool {
+			for name := range over {
+				if strings.HasPrefix(name, prefix) {
+					return true
+				}
+			}
+			return false
+		}
+		e := endpoint{label: "Postfix " + s, service: s, over: over}
+		_, typ, _ := strings.Cut(s, "/")
+		switch {
+		case has("smtpd_"), !has("smtp_") && (typ == "inet" || typ == "pass"):
+			e.prefix = "smtpd_"
+		default:
+			e.prefix = "smtp_"
+			e.label += " (client)"
+		}
+		eps = append(eps, e)
+	}
+	return append(eps, endpoint{label: "Postfix SMTP client", prefix: "smtp_"})
+}
+
+// clientMandatory are the client levels that require TLS.
+var clientMandatory = []string{"encrypt", "dane", "dane-only", "fingerprint", "verify", "secure"}
+
+// level returns the effective security level (design D4) and where it
+// comes from. The obsolete *_use_tls/*_enforce_tls apply when the level
+// is empty; wrapper mode always means mandatory TLS.
+func (c conf) level(e endpoint) (level, path string, mandatory bool) {
+	level, path, _ = c.value(e, e.prefix+"tls_security_level")
+	if level == "" {
+		enforce, p1, _ := c.value(e, e.prefix+"enforce_tls")
+		use, p2, _ := c.value(e, e.prefix+"use_tls")
+		switch {
+		case enforce == "yes":
+			level, path = "encrypt", p1
+		case use == "yes":
+			level, path = "may", p2
+		default:
+			level = "none"
+		}
+	}
+	if w, p, _ := c.value(e, e.prefix+"tls_wrappermode"); w == "yes" && (level == "none" || level == "may") {
+		level, path = "encrypt", p
+	}
+	mandatory = level == "encrypt" || (!e.server() && slices.Contains(clientMandatory, level))
+	return level, path, mandatory
+}
+
+// certFiles returns the distinct certificate files of a server endpoint.
+// Key files (*_key_file) are never read.
+func (c conf) certFiles(e endpoint) []string {
+	var files []string
+	for _, p := range []string{"tls_cert_file", "tls_eccert_file", "tls_dcert_file", "tls_chain_files"} {
+		v, _, _ := c.value(e, e.prefix+p)
+		for f := range strings.FieldsFuncSeq(v, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+			if f = strings.TrimPrefix(f, "/"); !slices.Contains(files, f) {
+				files = append(files, f)
+			}
+		}
+	}
+	return files
+}
+
+func (c *Checker) Run(ctx context.Context, db *rules.DB, p rules.Profile) []checks.Finding {
+	prog := sysenv.FindProg(c.env.FS, "sbin/postconf", sysenv.Prefixes)
+	if prog == "" {
+		return []checks.Finding{{Checker: "postfix", Rating: rules.Info, Outcome: checks.NotFound, Reason: "Postfix not installed (no postconf found)"}}
+	}
+	cf, err := load(ctx, c.env, prog)
+	if err != nil {
+		return []checks.Finding{{Checker: "postfix", Path: "/" + prog, Rating: rules.Info, Outcome: checks.Skipped, Reason: err.Error()}}
+	}
+	r := tlsconf.Rater{DB: db, Profile: p, Lib: tlsconf.Detect(ctx, c.env, db, prog)}
+	var out []checks.Finding
+	if f := r.Lib.Finding("postfix"); f != nil {
+		out = append(out, *f)
+	}
+	for _, e := range cf.endpoints() {
+		out = append(out, cf.rate(ctx, c.env, r, e)...)
+	}
+	return out
+}
+
+// rate reports one endpoint.
+func (c conf) rate(ctx context.Context, env sysenv.Env, r tlsconf.Rater, e endpoint) []checks.Finding {
+	level, path, mandatory := c.level(e)
+	w := tlsconf.Where{Checker: "postfix", Endpoint: e.label, Path: path, Configured: configured(path)}
+	if level == "none" {
+		return []checks.Finding{r.NoTLS(w)}
+	}
+	var out []checks.Finding
+	if e.server() && len(c.certFiles(e)) == 0 {
+		out = append(out, checks.Finding{Checker: "postfix", Rating: rules.Info, Outcome: checks.OK,
+			Reason: e.label + ": no server certificate configured: Postfix cannot offer TLS"})
+	}
+	return append(out, c.rateTLS(ctx, env, r, e, mandatory)...)
+}
+
+func configured(path string) checks.Tristate {
+	if path == "" {
+		return checks.No
+	}
+	return checks.Yes
+}
+
+// rateTLS reports protocols, cipher suites, groups, certificates and the
+// summary of an endpoint with TLS enabled (task 2.3).
+func (c conf) rateTLS(ctx context.Context, env sysenv.Env, r tlsconf.Rater, e endpoint, mandatory bool) []checks.Finding {
+	return nil
+}
