@@ -5,12 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
-	"fmt"
-	"io"
 	"io/fs"
 	"math/big"
 	"path"
 	"strings"
+
+	"github.com/steffenfritz/pqcchecker/internal/sysenv"
 )
 
 // aliases maps old keyword names to current ones.
@@ -99,7 +99,7 @@ func (s *scanner) file(p string, depth int) {
 		s.problems = append(s.problems, fileProblem{p, errIncludeDepth})
 		return
 	}
-	data, err := readFile(s.fsys, p)
+	data, err := sysenv.ReadFile(s.fsys, p)
 	if errors.Is(err, fs.ErrNotExist) {
 		return // a missing config file means no settings
 	}
@@ -139,37 +139,8 @@ func (s *scanner) file(p string, depth int) {
 	}
 }
 
-// maxFileSize limits every file the checker reads. Config and key files are
-// far smaller; a larger file is not one of them.
-const maxFileSize = 1 << 20
-
-var errNotRegular = errors.New("not a regular file")
-
-// readFile reads a regular file of at most maxFileSize bytes. It checks the
-// type before opening, because opening a FIFO blocks, and reading a device
-// like /dev/zero never ends.
-func readFile(fsys fs.FS, p string) ([]byte, error) {
-	fi, err := fs.Stat(fsys, p)
-	if err != nil {
-		return nil, err
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, errNotRegular
-	}
-	if fi.Size() > maxFileSize {
-		return nil, fmt.Errorf("larger than %d bytes", maxFileSize)
-	}
-	f, err := fsys.Open(p)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxFileSize+1))
-	if err == nil && len(data) > maxFileSize {
-		err = fmt.Errorf("larger than %d bytes", maxFileSize)
-	}
-	return data, err
-}
+// maxFileSize limits every file the checker reads (see sysenv.ReadFile).
+const maxFileSize = sysenv.MaxFileSize
 
 // splitDirective splits "Keyword value" or "Keyword=value". Comments and
 // blank lines yield an empty keyword.

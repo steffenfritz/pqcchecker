@@ -1,14 +1,12 @@
 package openssh
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestLocate(t *testing.T) {
@@ -40,47 +38,6 @@ func TestLocate(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
 		})
-	}
-}
-
-// TestHelperProcess is run as a child by TestExecRun. It does nothing in a
-// normal test run.
-func TestHelperProcess(t *testing.T) {
-	i := slices.Index(os.Args, "--")
-	if i < 0 {
-		return
-	}
-	switch os.Args[i+1] {
-	case "ok":
-		fmt.Print("out")
-		fmt.Fprint(os.Stderr, "err")
-		os.Exit(0)
-	case "fail":
-		os.Exit(3)
-	case "sleep":
-		time.Sleep(time.Minute)
-	}
-}
-
-func TestExecRun(t *testing.T) {
-	self := os.Args[0]
-	helper := func(mode string) ([]byte, []byte, error) {
-		return execRun(context.Background(), self, "-test.run=^TestHelperProcess$", "--", mode)
-	}
-
-	out, stderr, err := helper("ok")
-	if err != nil || string(out) != "out" || string(stderr) != "err" {
-		t.Errorf("ok: %q %q %v", out, stderr, err)
-	}
-	if _, _, err := helper("fail"); err == nil {
-		t.Error("fail: want error")
-	}
-
-	old := timeout
-	timeout = 200 * time.Millisecond
-	defer func() { timeout = old }()
-	if _, _, err := helper("sleep"); err == nil || !strings.Contains(err.Error(), "timed out") {
-		t.Errorf("sleep: got %v, want timeout", err)
 	}
 }
 

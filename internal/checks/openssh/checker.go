@@ -11,6 +11,7 @@ import (
 
 	"github.com/steffenfritz/pqcchecker/internal/checks"
 	"github.com/steffenfritz/pqcchecker/internal/rules"
+	"github.com/steffenfritz/pqcchecker/internal/sysenv"
 )
 
 // Checker is the OpenSSH checker.
@@ -305,7 +306,7 @@ func (r *run) keyFiles(what string, files []string) {
 }
 
 func (r *run) keyFile(what, fsPath string, perLine bool) {
-	data, err := readFile(r.env.FS, fsPath)
+	data, err := sysenv.ReadFile(r.env.FS, fsPath)
 	if err != nil {
 		r.fileError(fsPath, err)
 		return
