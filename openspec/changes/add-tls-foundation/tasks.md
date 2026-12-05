@@ -14,8 +14,9 @@
 
 ## 3. `internal/tlsconf`
 
-- [ ] 3.1 Library detection (D3, spec "TLS library detection", "Safe program execution for TLS"). Verify with table-driven tests over fixture file trees and a fake runner: same prefix, fallback to base, no `openssl`, `openssl` only in a `PATH` directory, failing and timing-out `openssl version`, OpenSSL and LibreSSL version strings.
-- [ ] 3.2 Supported groups and cipher suites (D4, spec "Supported groups and cipher suites"). Verify with recorded output fixtures from OpenSSL 4.1 and 3.0 and a LibreSSL fallback by version, including an OpenSSL without `-tls-groups`.
+- [x] 3.1 Library detection (D3, spec "TLS library detection", "Safe program execution for TLS"). Verify with table-driven tests over fixture file trees and a fake runner: same prefix, fallback to base, no `openssl`, `openssl` only in a `PATH` directory, failing and timing-out `openssl version`, OpenSSL and LibreSSL version strings.
+- [x] 3.2 Supported groups and cipher suites (D4, spec "Supported groups and cipher suites"). Verify with recorded output fixtures from OpenSSL 4.1 and 3.0 and a LibreSSL fallback by version, including an OpenSSL without `-tls-groups`.
+  Note: no OpenSSL 3.0 recording was available on the development machine; the 3.0 case uses a synthetic version string with a failing `list -tls-groups`. Groups are compared by true aliases (`groupKey`), not by rule entry, because entries such as `ecdh-p384-p521` group different curves (`TestGroupKey`).
 - [ ] 3.3 Cipher string expansion (D5, spec "Cipher string expansion"). Verify with tests for an expanded string, a rejected string (the fake runner fails the test if called), an over-long string, a timeout, and a weak suite under all three profiles.
 - [ ] 3.4 Protocol parsers for Postfix, Dovecot and libtls syntax (D6, spec "Protocol versions"). Verify with table-driven tests for every scenario, including `ANY`, `all`, `legacy`, mixed case and an unknown keyword, and ratings under all three profiles.
 - [ ] 3.5 Effective groups and aliases (D7, spec "Effective TLS groups"). Verify with tests for configured groups under `nist` and `cnsa2`, an alias, library defaults by version, and an unknown default.
