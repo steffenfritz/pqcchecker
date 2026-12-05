@@ -164,7 +164,72 @@ func configured(path string) checks.Tristate {
 }
 
 // rateTLS reports protocols, cipher suites, groups, certificates and the
-// summary of an endpoint with TLS enabled (task 2.3).
+// summary of an endpoint with TLS enabled (design D5, D6).
 func (c conf) rateTLS(ctx context.Context, env sysenv.Env, r tlsconf.Rater, e endpoint, mandatory bool) []checks.Finding {
-	return nil
+	where := func(name string) (tlsconf.Where, string) {
+		v, path, _ := c.value(e, name)
+		return tlsconf.Where{Checker: "postfix", Endpoint: e.label, Path: path, Configured: configured(path)}, v
+	}
+	opt := func(name string) string { // opportunistic or mandatory variant
+		if mandatory {
+			return e.prefix + "tls_mandatory_" + name
+		}
+		return e.prefix + "tls_" + name
+	}
+
+	w, v := where(opt("protocols"))
+	versions, err := tlsconf.ParsePostfixProtocols(v, r.Lib.SupportedVersions())
+	out := r.Protocols(w, versions, err)
+	if err != nil {
+		versions = nil
+	}
+
+	w, grade := where(opt("ciphers"))
+	if list, _, ok := c.value(e, "tls_"+grade+"_cipherlist"); ok {
+		excl, _, _ := c.value(e, e.prefix+"tls_exclude_ciphers")
+		if mandatory {
+			more, _, _ := c.value(e, e.prefix+"tls_mandatory_exclude_ciphers")
+			excl += " " + more
+		}
+		for x := range strings.FieldsFuncSeq(excl, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+			list += ":!" + x
+		}
+		out = append(out, r.CipherString(ctx, w, list)...)
+	} else {
+		out = append(out, checks.Finding{Checker: "postfix", Path: pathOf(w), Rating: rules.Info, Outcome: checks.OK,
+			Reason: e.label + ": unknown cipher grade " + grade})
+	}
+	out = append(out, r.TLS13Suites(tlsconf.Where{Checker: "postfix", Endpoint: e.label}, nil)...)
+
+	gw, curves := where("tls_eecdh_auto_curves")
+	_, _, haveCurves := c.value(e, "tls_eecdh_auto_curves")
+	fw, ffdhe := where("tls_ffdhe_auto_groups")
+	if gw.Configured != checks.Yes {
+		gw = fw
+	}
+	value := strings.TrimSpace(curves + " " + ffdhe)
+	if value == "" {
+		reason := ": TLS groups left to OpenSSL; an OpenSSL configuration (tls_config_file) may override the library default"
+		if !haveCurves {
+			reason = ": this Postfix has no tls_eecdh_auto_curves; the library default groups are assumed"
+		}
+		out = append(out, checks.Finding{Checker: "postfix", Rating: rules.Info, Outcome: checks.OK, Reason: e.label + reason})
+	}
+	gf, groups := r.Groups(gw, value)
+	out = append(out, gf...)
+
+	if e.server() {
+		cw := tlsconf.Where{Checker: "postfix", Endpoint: e.label}
+		for _, f := range c.certFiles(e) {
+			out = append(out, r.Certificates(env.FS, cw, f)...)
+		}
+	}
+	return append(out, r.Summary(tlsconf.Where{Checker: "postfix", Endpoint: e.label}, groups, versions))
+}
+
+func pathOf(w tlsconf.Where) string {
+	if w.Path == "" {
+		return ""
+	}
+	return "/" + w.Path
 }
