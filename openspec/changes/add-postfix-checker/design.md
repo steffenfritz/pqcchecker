@@ -46,7 +46,7 @@ Opportunistic levels use `*_tls_protocols` and `*_tls_ciphers` (+ `*_tls_exclude
 The configured group value is `tls_eecdh_auto_curves` followed by `tls_ffdhe_auto_groups` (whichever exist). Configured state is `yes` if either name appears in `postconf -n`. If both are empty, the library default applies (`tlsconf.Groups` with an empty value) and an info finding says that an OpenSSL configuration (`tls_config_file`) may override it. Postfix skips names OpenSSL does not know, which matches `tlsconf.Groups` (unsupported names: supported and effective `no`).
 
 ### D7: "No TLS" rule entry
-New entry `no-tls`, component `protocol`, context `tls-version`, name `none`, rating `red` under all profiles, hint `mail-enable-tls`. Rationale: without TLS every message is readable on the path, today and not only after a quantum computer exists; DESIGN.md rating principle 3 (classically weak) gives red. Sources: `sp800-52r2` (TLS as the protection for data in transit) and `bsi-tr-02102-2`. The audit quote is added in task 1.
+New entry `no-tls`, component `protocol`, context `tls-version`, name `none`, rating `red` under all profiles, hint `mail-enable-tls`. Rationale: without TLS every message is readable on the path, today and not only after a quantum computer exists; DESIGN.md rating principle 3 (classically weak) gives red. Sources: `rfc8314` and `bsi-tr-02102-2` (see Audit).
 
 ### D8: Hex protocol bounds in `tlsconf`
 `ParsePostfixProtocols` accepts `>=`/`<=` followed by a hex version (`301`, `0301`, `0x301`, `0x0301`; `0300` = SSLv3 … `0304` = TLS 1.3). A hex version above `0304` is unknown to every library the tool knows: like Postfix, that bound is ignored (OpenSSL "will fail to set the upper or lower bound").
@@ -55,6 +55,14 @@ New entry `no-tls`, component `protocol`, context `tls-version`, name `none`, ra
 - `postconf` fails or times out → one `skipped` finding with the reason; no further findings.
 - Unknown-parameter warnings on stderr are expected (older Postfix) and only remove that parameter.
 - Unreadable certificate files → `skipped (permission denied)` from `tlsconf.Certificates`; missing ones → `not_found`.
+
+## Audit
+
+Sources read on 2026-12-05. Quotes are verbatim.
+- Q-R4 (RFC 8314, January 2018, Sec. 1): "MUAs and Mail Service Providers (MSPs) (a) discourage the use of cleartext protocols for mail access and mail submission and (b) deprecate the use of cleartext protocols for these purposes as soon as practicable."; (Sec. 4) "MSPs SHOULD deprecate the use of cleartext Mail Access Servers and Mail Submission Servers as soon as practicable."
+- Q-B2-9 (BSI TR-02102-2, Version 2026-01, Sec. 1): TLS "is used for the secure transmission of information in data networks, where in particular the confidentiality, integrity and authenticity of the transmitted information are important."
+
+RFC 8314 covers submission and access; for server-to-server SMTP (port 25) no source requires TLS, but none of the profiles accepts unprotected transmission of confidential data either. Together with DESIGN.md rating principle 3 this gives `red` under all profiles, for servers and clients alike (user decision 2026-12-05). Sources in `rules.json`: `rfc8314`, `bsi-tr-02102-2`.
 
 ## Risks / Trade-offs
 
@@ -68,4 +76,4 @@ New checker, registered next to `ssh`. `--only postfix` selects it. Exit codes u
 
 ## Open Questions
 
-- D7: Is a red "no TLS" finding wanted for the SMTP client too (outbound mail never encrypted), or only for servers? Proposed: both, since both leave mail readable on the path.
+- None. D7 applies to servers and clients (user decision 2026-12-05).

@@ -2,8 +2,8 @@
 
 ## 1. Rule data and foundation
 
-- [ ] 1.1 Add the `no-tls` entry (D7) with hint `mail-enable-tls` and a quote for its sources in the design's audit section; `rules_version` `2026.12.2`. Verify with a rating check under all three profiles in `internal/rules`.
-- [ ] 1.2 Hex bounds in `tlsconf.ParsePostfixProtocols` (D8, spec delta `tls-foundation`). Verify with table-driven cases for every scenario.
+- [x] 1.1 Add the `no-tls` entry (D7) with hint `mail-enable-tls` and a quote for its sources in the design's audit section; `rules_version` `2026.12.2`. Verify with a rating check under all three profiles in `internal/rules`.
+- [x] 1.2 Hex bounds in `tlsconf.ParsePostfixProtocols` (D8, spec delta `tls-foundation`). Verify with table-driven cases for every scenario.
 
 ## 2. Checker
 

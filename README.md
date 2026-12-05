@@ -15,7 +15,7 @@ Early development, no release yet.
 - **Checker:** OpenSSH (`ssh`): server and client algorithms (key exchange, ciphers, MACs, host key and public key signature algorithms), server host keys, the invoking user's public keys and `authorized_keys`.
 - **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
 - **Output:** a text report on the terminal.
-- **Rule database:** version `2026.12.1`. Every rating is derived from the sources listed under [Profiles](#profiles).
+- **Rule database:** version `2026.12.2`. Every rating is derived from the sources listed under [Profiles](#profiles).
 
 Planned: more checkers (TLS libraries and servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 
@@ -65,7 +65,7 @@ Without root, the server check is reported as skipped; this does not change the 
 Shortened output on a macOS client with the OpenSSH defaults:
 
 ```
-pqcchecker dev, rules 2026.12.1, profile nist, darwin
+pqcchecker dev, rules 2026.12.2, profile nist, darwin
 
 ssh
 +--------+-----------+-------------------------------+-------------------------------------------+------+

@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": 1,
-    "rules_version": "2026.12.1",
+    "rules_version": "2026.12.2",
     "published": "2026-12-05",
     "sources": {
       "ir8547": "NIST IR 8547 (Final), Transition to Post-Quantum Cryptography Standards, October 2026, https://doi.org/10.6028/NIST.IR.8547",
@@ -17,7 +17,8 @@
       "rfc8996": "RFC 8996, Deprecating TLS 1.0 and TLS 1.1, March 2021, https://www.rfc-editor.org/rfc/rfc8996",
       "rfc10024": "RFC 10024, Post-Quantum Hybrid ECDHE-MLKEM Key Agreement for TLSv1.3, August 2026, https://www.rfc-editor.org/rfc/rfc10024",
       "openssl": "OpenSSL CHANGES.md (3.5.0, 4.0.0) and ssl/t1_lib.c TLS_DEFAULT_GROUP_LIST, https://github.com/openssl/openssl",
-      "libressl": "LibreSSL portable ChangeLog (4.3.0, 4.4.0) and OpenBSD lib/libssl/t1_lib.c (commit 11445a2c10), https://github.com/libressl/portable"
+      "libressl": "LibreSSL portable ChangeLog (4.3.0, 4.4.0) and OpenBSD lib/libssl/t1_lib.c (commit 11445a2c10), https://github.com/libressl/portable",
+      "rfc8314": "RFC 8314, Cleartext Considered Obsolete: Use of Transport Layer Security (TLS) for Email Submission and Access, January 2018, https://www.rfc-editor.org/rfc/rfc8314"
     }
   },
   "algorithms": [
@@ -1381,6 +1382,21 @@
         "bsi-tr-02102-1",
         "cnsa2-faq"
       ]
+    },
+    {
+      "id": "no-tls",
+      "component": "protocol",
+      "names": {
+        "tls-version": [
+          "none"
+        ]
+      },
+      "rating": "red",
+      "hint": "mail-enable-tls",
+      "sources": [
+        "rfc8314",
+        "bsi-tr-02102-2"
+      ]
     }
   ],
   "software": [
@@ -1585,6 +1601,9 @@
     },
     "x509-ec-small": {
       "default": "Use a certificate key on a curve of at least 256 bits (CNSA 2.0: P-384)."
+    },
+    "mail-enable-tls": {
+      "default": "TLS is disabled, so every message is readable on the network path. Enable TLS (Postfix: smtpd_tls_security_level = may with a server certificate, smtp_tls_security_level = may for outgoing mail)."
     }
   }
 }
