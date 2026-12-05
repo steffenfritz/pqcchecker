@@ -25,7 +25,8 @@
   Also: the OpenSSL 3.5 syntax (`?`, `*`, `/`, `-`, `DEFAULT`) plus Postfix separators (commas, whitespace); duplicates and aliases are reported once.
 - [x] 3.6 Post-quantum key exchange summary (D8, spec "Post-quantum key exchange summary"). Verify with tests for hybrid offered, TLS 1.3 disabled, library too old, assumed library match, and unknown groups.
   `Groups` returns every listed group, including unsupported ones, so `Summary` can say that the library is too old.
-- [ ] 3.7 Certificate inspection (D9, spec "Certificate inspection"). Generate fixtures with Go in a test helper (RSA 2048/3072, ECDSA P-256/P-384, Ed25519, ML-DSA-65 if `crypto/x509` supports it, otherwise a fixed DER fixture with that OID; a SHA-1 signed certificate; a file with a private key block and two certificates). Verify all scenarios, including a test that asserts no finding field contains any substring of the private key block, a missing file, a `0000` file (skipped when running as root), a FIFO and an oversized file.
+- [x] 3.7 Certificate inspection (D9, spec "Certificate inspection"). Generate fixtures with Go in a test helper (RSA 2048/3072, ECDSA P-256/P-384, Ed25519, ML-DSA-65 if `crypto/x509` supports it, otherwise a fixed DER fixture with that OID; a SHA-1 signed certificate; a file with a private key block and two certificates). Verify all scenarios, including a test that asserts no finding field contains any substring of the private key block, a missing file, a `0000` file (skipped when running as root), a FIFO and an oversized file.
+  Implemented with `encoding/asn1` only (algorithm OIDs, RSA modulus, named curve), not `x509.ParseCertificate`, which rejects curves Go does not implement (Brainpool) and does not need to know ML-DSA. Fixtures for SHA-1, ML-DSA-65, Brainpool and an unknown OID are built in the test from the ASN.1 structure.
 
 ## 4. Integration checks
 
