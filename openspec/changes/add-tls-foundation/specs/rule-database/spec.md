@@ -22,7 +22,11 @@ The embedded rule database SHALL rate TLS groups, TLS 1.3 and TLS 1.2 cipher sui
 
 #### Scenario: ML-KEM-1024 hybrid under cnsa2
 - **WHEN** `SecP384r1MLKEM1024` is looked up in context `tls-group` under profile `cnsa2`
-- **THEN** the result is marked post-quantum and its rating is the one recorded in the audit of change `add-tls-foundation`
+- **THEN** the result is marked post-quantum and its rating is `green`
+
+#### Scenario: Pure ML-KEM per profile
+- **WHEN** `MLKEM1024` is looked up in context `tls-group`
+- **THEN** the rating is `green` under `nist` and `cnsa2`, and `yellow` under `bsi`
 
 #### Scenario: Classical TLS group per profile
 - **WHEN** `X25519` is looked up in context `tls-group`
@@ -38,7 +42,23 @@ The embedded rule database SHALL rate TLS groups, TLS 1.3 and TLS 1.2 cipher sui
 
 #### Scenario: TLS 1.2 suite without forward secrecy
 - **WHEN** `AES256-GCM-SHA384` (RSA key transport) is looked up in context `tls-cipher`
-- **THEN** its rating under each profile is the worst rating of its parts as recorded in the audit
+- **THEN** the rating is `yellow` under `nist` and `cnsa2`, and `red` under `bsi`
+
+#### Scenario: TLS 1.2 suite with forward secrecy
+- **WHEN** `ECDHE-RSA-AES256-GCM-SHA384` is looked up in context `tls-cipher`
+- **THEN** the rating is `yellow` under `nist`, `bsi` and `cnsa2`
+
+#### Scenario: TLS 1.2 suite with SHA-1 MAC
+- **WHEN** `ECDHE-RSA-AES128-SHA` is looked up in context `tls-cipher`
+- **THEN** the rating is `red` under `nist`, `bsi` and `cnsa2`
+
+#### Scenario: TLS 1.3 suite in LibreSSL naming
+- **WHEN** `AEAD-AES256-GCM-SHA384` and `TLS_AES_256_GCM_SHA384` are looked up in context `tls-cipher`
+- **THEN** both resolve to the same entry, rated `green` under all profiles
+
+#### Scenario: TLS 1.2 per profile
+- **WHEN** `TLSv1.2` and `TLSv1.3` are looked up in context `tls-version`
+- **THEN** `TLSv1.2` is `yellow` and `TLSv1.3` is `green` under `nist`, `bsi` and `cnsa2`
 
 #### Scenario: Certificate signature with SHA-1
 - **WHEN** `sha1WithRSAEncryption` is looked up in context `x509-sig`

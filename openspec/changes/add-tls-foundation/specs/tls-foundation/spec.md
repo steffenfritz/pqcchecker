@@ -107,6 +107,16 @@ The foundation SHALL report one `kex` finding per effective TLS group: the confi
 - **WHEN** the effective groups are rated
 - **THEN** the findings list the default groups with configured state `no` and effective state `yes`
 
+#### Scenario: OpenSSL 3.5 group list syntax
+- **GIVEN** OpenSSL 4.1 and the configured groups `?*SecP384r1MLKEM1024 / DEFAULT:-ffdhe2048`
+- **WHEN** the effective groups are rated
+- **THEN** the findings list `SecP384r1MLKEM1024` followed by the OpenSSL 4.x default groups without `ffdhe2048`, and no finding contains `?`, `*`, `/` or `DEFAULT` as a group name
+
+#### Scenario: Ignorable group not supported
+- **GIVEN** the configured groups `?X25519MLKEM768:X25519` and a library that does not support `X25519MLKEM768`
+- **WHEN** the effective groups are rated
+- **THEN** `X25519MLKEM768` is reported with supported state `no` and effective state `no`, and `X25519` with effective state `yes`
+
 #### Scenario: Unknown default groups
 - **GIVEN** no configured groups and a library version for which the rule database lists no default groups
 - **WHEN** the effective groups are rated
