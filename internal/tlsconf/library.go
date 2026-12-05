@@ -41,6 +41,8 @@ type Library struct {
 	Reason string
 
 	db       *rules.DB
+	run      sysenv.Runner
+	tls13    []string        // TLS 1.3 suites enabled by default, in listing order
 	groups13 map[string]bool // group keys (see groupKey) the runtime listing printed for TLS 1.3
 	groups12 map[string]bool // same for TLS 1.2
 	listed   bool            // the group listing worked
@@ -51,7 +53,7 @@ type Library struct {
 // path such as "usr/local/sbin/postfix", or "" if unknown), identifies the
 // library and queries its groups and cipher suites.
 func Detect(ctx context.Context, env sysenv.Env, db *rules.DB, serverProg string) *Library {
-	l := &Library{db: db}
+	l := &Library{db: db, run: env.Run}
 	prefix := sysenv.PrefixOf(serverProg)
 	candidates := []string{"usr/"}
 	if prefix != "" && prefix != "usr/" {
@@ -147,20 +149,31 @@ func (l *Library) queryCiphers(ctx context.Context, env sysenv.Env) {
 		return
 	}
 	l.ciphers = map[string]bool{}
-	for _, name := range parseCipherList(out) {
-		l.ciphers[name] = true
+	for _, c := range parseCipherList(out) {
+		l.ciphers[c.name] = true
+		if c.proto == "TLSv1.3" {
+			l.tls13 = append(l.tls13, c.name)
+		}
 	}
 }
 
-// parseCipherList returns the first column of `openssl ciphers -v` output.
-func parseCipherList(out []byte) []string {
-	var names []string
+type cipherLine struct{ name, proto string }
+
+// parseCipherList returns the name and protocol columns of `openssl
+// ciphers -v` output.
+func parseCipherList(out []byte) []cipherLine {
+	var cs []cipherLine
 	for line := range strings.Lines(string(out)) {
-		if f := strings.Fields(line); len(f) > 0 {
-			names = append(names, f[0])
+		f := strings.Fields(line)
+		switch len(f) {
+		case 0:
+		case 1:
+			cs = append(cs, cipherLine{name: f[0]})
+		default:
+			cs = append(cs, cipherLine{name: f[0], proto: f[1]})
 		}
 	}
-	return names
+	return cs
 }
 
 // groupAliases maps alternative spellings to OpenSSL's primary group name
