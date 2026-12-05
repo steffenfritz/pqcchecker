@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-tls-foundation. Update Purpose after archive.
+Shared TLS logic for checkers of TLS-speaking servers: detects the TLS library that belongs to a server and what it supports and uses by default, and rates TLS groups, cipher suites, protocol versions and certificates, including a per-endpoint summary of whether a post-quantum key exchange is offered.
 
 ## Requirements
 
