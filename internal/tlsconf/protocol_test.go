@@ -32,6 +32,12 @@ func TestParseProtocols(t *testing.T) {
 		{"postfix explicit unsupported version kept", ParsePostfixProtocols, "SSLv3, TLSv1.2", modern, []string{"SSLv3", "TLSv1.2"}, ""},
 		{"postfix empty value", ParsePostfixProtocols, "", modern, modern, ""},
 		{"postfix library without TLS 1.3", ParsePostfixProtocols, ">=TLSv1.2", modern[:3], []string{"TLSv1.2"}, ""},
+		{"postfix hex lower bound", ParsePostfixProtocols, ">=0x0303", modern, []string{"TLSv1.2", "TLSv1.3"}, ""},
+		{"postfix short hex range", ParsePostfixProtocols, ">=301, <=0302", modern, []string{"TLSv1", "TLSv1.1"}, ""},
+		{"postfix hex 0x without zero", ParsePostfixProtocols, ">=0x304", modern, []string{"TLSv1.3"}, ""},
+		{"postfix future hex bound ignored", ParsePostfixProtocols, ">=TLSv1.2, <=0305", modern, []string{"TLSv1.2", "TLSv1.3"}, ""},
+		{"postfix hex below SSLv3", ParsePostfixProtocols, ">=0x0200", modern, nil, `unknown protocol ">=0x0200"`},
+		{"postfix hex garbage", ParsePostfixProtocols, "<=0xzz", modern, nil, `unknown protocol "<=0xzz"`},
 		{"postfix unknown keyword", ParsePostfixProtocols, ">=TLSv1.4", modern, nil, `unknown protocol ">=TLSv1.4"`},
 		{"postfix unknown exclusion", ParsePostfixProtocols, "!DTLSv1", modern, nil, `unknown protocol "DTLSv1"`},
 

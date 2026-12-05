@@ -19,9 +19,6 @@ type (
 	Runner = sysenv.Runner
 )
 
-// SystemEnv returns the Env for the real system.
-func SystemEnv() Env { return sysenv.System() }
-
 // install holds the FS paths of the OpenSSH programs and config
 // directories. Empty means not found.
 type install struct {

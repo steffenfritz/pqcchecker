@@ -98,6 +98,7 @@ func TestTLSRatings(t *testing.T) {
 		{TLSVersion, "TLSv1.1", 0, Red, Red, Red, false, Protocol},
 		{TLSVersion, "TLSv1", 0, Red, Red, Red, false, Protocol},
 		{TLSVersion, "SSLv3", 0, Red, Red, Red, false, Protocol},
+		{TLSVersion, "none", 0, Red, Red, Red, false, Protocol}, // no TLS at all (add-postfix-checker D7)
 		{X509Key, "rsaEncryption", 2048, Yellow, Red, Red, false, Key},
 		{X509Key, "rsaEncryption", 3072, Yellow, Yellow, Yellow, false, Key},
 		{X509Key, "id-ecPublicKey", 224, Red, Red, Red, false, Key},

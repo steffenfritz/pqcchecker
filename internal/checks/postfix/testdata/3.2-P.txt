@@ -1,0 +1,3 @@
+submission/inet/smtpd_tls_security_level = encrypt
+pickup/fifo/content_filter =
+relay/unix/smtp_fallback_relay =

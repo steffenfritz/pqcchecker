@@ -3,6 +3,7 @@ package tlsconf
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/steffenfritz/pqcchecker/internal/checks"
@@ -66,7 +67,8 @@ func (l *Library) SupportsVersion(v string) checks.Tristate {
 }
 
 // ParsePostfixProtocols parses smtpd_tls_protocols and friends:
-// ">=TLSv1.2", "<=TLSv1.3", exclusions "!SSLv2, !SSLv3", or plain lists,
+// ">=TLSv1.2", "<=TLSv1.3" (also hex: ">=0x0303"), exclusions
+// "!SSLv2, !SSLv3", or plain lists,
 // separated by commas, colons or whitespace. An empty value enables every
 // version in universe.
 func ParsePostfixProtocols(value string, universe []string) ([]string, error) {
@@ -75,19 +77,17 @@ func ParsePostfixProtocols(value string, universe []string) ([]string, error) {
 	for tok := range strings.FieldsFuncSeq(value, func(r rune) bool { return r == ',' || r == ':' || r == ' ' || r == '\t' }) {
 		var set *[]int
 		switch {
-		case strings.HasPrefix(tok, ">="):
-			i := versionIndex(tok[2:])
-			if i < 0 {
+		case strings.HasPrefix(tok, ">="), strings.HasPrefix(tok, "<="):
+			i, ok := boundIndex(tok[2:])
+			switch {
+			case !ok:
 				return nil, fmt.Errorf("unknown protocol %q", tok)
+			case i >= len(Versions): // newer than TLS 1.3: Postfix cannot set it either
+			case tok[0] == '>':
+				lo = max(lo, i)
+			default:
+				hi = min(hi, i)
 			}
-			lo = max(lo, i)
-			continue
-		case strings.HasPrefix(tok, "<="):
-			i := versionIndex(tok[2:])
-			if i < 0 {
-				return nil, fmt.Errorf("unknown protocol %q", tok)
-			}
-			hi = min(hi, i)
 			continue
 		case strings.HasPrefix(tok, "!"):
 			set, tok = &exclude, tok[1:]
@@ -108,6 +108,21 @@ func ParsePostfixProtocols(value string, universe []string) ([]string, error) {
 	return pick(universe, func(i int) bool {
 		return i >= lo && i <= hi && (len(include) == 0 || slices.Contains(include, i)) && !slices.Contains(exclude, i)
 	}), nil
+}
+
+// boundIndex parses a Postfix >=/<= bound: a protocol name or, since
+// Postfix 3.6, a hex version such as 0303, 303 or 0x0303 (TLS 1.2). A hex
+// version newer than TLS 1.3 returns an index past the end of Versions.
+func boundIndex(s string) (int, bool) {
+	if i := versionIndex(s); i >= 0 {
+		return i, true
+	}
+	h := strings.TrimPrefix(strings.ToLower(s), "0x")
+	n, err := strconv.ParseUint(h, 16, 16)
+	if err != nil || n < 0x300 {
+		return 0, false
+	}
+	return min(int(n-0x300)+1, len(Versions)), true // 0x300 = SSLv3 = index 1
 }
 
 // ParseDovecotMinProtocol parses ssl_min_protocol: a version, "ANY" (every

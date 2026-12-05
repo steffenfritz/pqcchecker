@@ -1,0 +1,3 @@
+smtps/inet/smtpd_tls_wrappermode = yes
+submission/inet/smtpd_tls_security_level = encrypt
+relay/unix/smtp_tls_security_level = verify

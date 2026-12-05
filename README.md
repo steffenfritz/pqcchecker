@@ -12,12 +12,14 @@ Check your crypto setups for PQC readiness.
 
 Early development, no release yet.
 
-- **Checker:** OpenSSH (`ssh`): server and client algorithms (key exchange, ciphers, MACs, host key and public key signature algorithms), server host keys, the invoking user's public keys and `authorized_keys`.
+- **Checkers:**
+  - OpenSSH (`ssh`): server and client algorithms (key exchange, ciphers, MACs, host key and public key signature algorithms), server host keys, the invoking user's public keys and `authorized_keys`.
+  - Postfix (`postfix`): per endpoint (SMTP server, SMTP client, `master.cf` services with TLS overrides) the TLS security level, protocol versions, cipher suites, TLS groups, server certificates and whether a post-quantum key exchange is offered. Values come from `postconf`; Postfix is never started.
 - **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
 - **Output:** a text report on the terminal.
-- **Rule database:** version `2026.12.1`. Every rating is derived from the sources listed under [Profiles](#profiles).
+- **Rule database:** version `2026.12.2`. Every rating is derived from the sources listed under [Profiles](#profiles).
 
-Planned: more checkers (TLS libraries and servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
+Planned: more checkers (Dovecot, OpenSMTPD, TLS libraries, web servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 
 ## Install
 
@@ -45,7 +47,7 @@ pqcchecker [--profile nist|bsi|cnsa2] [--only name[,name...]]
 | Option | Meaning |
 |---|---|
 | `--profile nist\|bsi\|cnsa2` | guidance the ratings follow (default `nist`) |
-| `--only ssh` | run only the named checkers |
+| `--only ssh,postfix` | run only the named checkers |
 | `--verbose` | also list green findings |
 | `--no-color` | never color the output (also: `NO_COLOR=1`) |
 | `--version` | print the tool and rule database version |
@@ -56,16 +58,17 @@ Run it as a normal user to check the SSH client and your own keys. The effective
 pqcchecker                  # SSH client, your keys, server if readable
 sudo pqcchecker             # also the effective sshd configuration
 pqcchecker --profile bsi    # rate against BSI TR-02102
+pqcchecker --only postfix   # only the Postfix TLS configuration
 ```
 
-Without root, the server check is reported as skipped; this does not change the exit code.
+Without root, the server check is reported as skipped; this does not change the exit code. The Postfix check needs no root; certificate files that are not readable are reported as skipped.
 
 ### Example
 
 Shortened output on a macOS client with the OpenSSH defaults:
 
 ```
-pqcchecker dev, rules 2026.12.1, profile nist, darwin
+pqcchecker dev, rules 2026.12.2, profile nist, darwin
 
 ssh
 +--------+-----------+-------------------------------+-------------------------------------------+------+

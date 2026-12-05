@@ -57,3 +57,11 @@ func (w Where) base() checks.Finding {
 	}
 	return f
 }
+
+// NoTLS reports an endpoint that does not use TLS at all (rule name "none"
+// in context tls-version).
+func (r Rater) NoTLS(w Where) checks.Finding {
+	f := r.rate(w, rules.TLSVersion, "none", 0, checks.Unknown, checks.Yes)
+	f.Reason = w.Endpoint + ": TLS disabled"
+	return f
+}
