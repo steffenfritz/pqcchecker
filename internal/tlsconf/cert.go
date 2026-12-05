@@ -105,6 +105,7 @@ func (r Rater) Certificates(fsys fs.FS, w Where, path string) []checks.Finding {
 			break
 		}
 		if block.Type != "CERTIFICATE" {
+			clear(block.Bytes) // may be a private key
 			continue
 		}
 		n++

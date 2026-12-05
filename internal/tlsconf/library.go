@@ -11,7 +11,6 @@
 package tlsconf
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -36,8 +35,7 @@ type Library struct {
 	// Assumed is true when no openssl program exists under the server's
 	// install prefix and the base system's program was used instead.
 	Assumed bool
-	// Reason says why the library is unknown, or why a capability listing
-	// failed. Empty if everything could be determined.
+	// Reason says why the library is unknown. Empty if it is known.
 	Reason string
 
 	db       *rules.DB
@@ -69,12 +67,12 @@ func Detect(ctx context.Context, env sysenv.Env, db *rules.DB, serverProg string
 	out, stderr, err := env.Run(ctx, "/"+l.Prog, "version")
 	if err != nil {
 		l.Prog, l.Assumed = "", false
-		l.Reason = "openssl version: " + describe(err, stderr)
+		l.Reason = "openssl version: " + sysenv.Describe(err, stderr)
 		return l
 	}
 	l.Kind, l.Version = parseVersion(out)
 	if l.Kind == "" {
-		l.Reason = fmt.Sprintf("openssl version: unrecognized output %q", firstLine(out))
+		l.Reason = fmt.Sprintf("openssl version: unrecognized output %q", sysenv.FirstLine(out))
 		return l
 	}
 	l.queryGroups(ctx, env)
@@ -87,7 +85,7 @@ func Detect(ctx context.Context, env sysenv.Env, db *rules.DB, serverProg string
 // 3.3.6". The library version wins over the program version, because the
 // library is what servers link.
 func parseVersion(out []byte) (kind, version string) {
-	line := firstLine(out)
+	line := sysenv.FirstLine(out)
 	if i := strings.Index(line, "(Library: "); i >= 0 {
 		line = strings.TrimSuffix(line[i+len("(Library: "):], ")")
 	}
@@ -113,10 +111,12 @@ func (l *Library) queryGroups(ctx context.Context, env sysenv.Env) {
 	if l.Kind != OpenSSL || rules.CompareVersions(l.Version, "3.0.0") < 0 {
 		return
 	}
+	// A failed listing (no -tls-groups before some 3.x releases) is not a
+	// problem worth reporting: the rule database fallback is the normal path.
 	list := func(flag string) (map[string]bool, error) {
-		out, stderr, err := env.Run(ctx, "/"+l.Prog, "list", "-tls-groups", flag)
+		out, _, err := env.Run(ctx, "/"+l.Prog, "list", "-tls-groups", flag)
 		if err != nil {
-			return nil, fmt.Errorf("openssl list -tls-groups %s: %s", flag, describe(err, stderr))
+			return nil, err
 		}
 		set := map[string]bool{}
 		for g := range strings.SplitSeq(strings.TrimSpace(string(out)), ":") {
@@ -126,16 +126,10 @@ func (l *Library) queryGroups(ctx context.Context, env sysenv.Env) {
 		}
 		return set, nil
 	}
-	var err error
-	if l.groups13, err = list("-tls1_3"); err != nil {
-		l.Reason = err.Error()
-		return
-	}
-	if l.groups12, err = list("-tls1_2"); err != nil {
-		l.Reason = err.Error()
-		return
-	}
-	l.listed = true
+	var err13, err12 error
+	l.groups13, err13 = list("-tls1_3")
+	l.groups12, err12 = list("-tls1_2")
+	l.listed = err13 == nil && err12 == nil
 }
 
 // queryCiphers lists the cipher suites the library offers for ALL.
@@ -287,17 +281,17 @@ func (l *Library) String() string {
 	return s + ")"
 }
 
-// Finding returns an info finding that explains an unknown library or a
-// failed capability listing, or nil if there is nothing to report.
+// Finding returns an info finding that explains an unknown library, or nil
+// if the library is known.
 func (l *Library) Finding(checker string) *checks.Finding {
 	if l.Reason == "" {
 		return nil
 	}
-	reason := "TLS library: " + l.Reason
-	if l.Known() {
-		reason = l.String() + ": " + l.Reason
+	f := &checks.Finding{Checker: checker, Rating: rules.Info, Outcome: checks.OK, Reason: "TLS library: " + l.Reason}
+	if l.Prog != "" {
+		f.Path = "/" + l.Prog
 	}
-	return &checks.Finding{Checker: checker, Path: l.Prog, Rating: rules.Info, Outcome: checks.OK, Reason: reason}
+	return f
 }
 
 func tristate(b bool) checks.Tristate {
@@ -305,17 +299,4 @@ func tristate(b bool) checks.Tristate {
 		return checks.Yes
 	}
 	return checks.No
-}
-
-func firstLine(b []byte) string {
-	line, _, _ := bytes.Cut(b, []byte("\n"))
-	return strings.TrimSpace(string(line))
-}
-
-// describe turns a failed program run into a short reason.
-func describe(err error, stderr []byte) string {
-	if s := firstLine(stderr); s != "" {
-		return fmt.Sprintf("%s (%v)", s, err)
-	}
-	return err.Error()
 }

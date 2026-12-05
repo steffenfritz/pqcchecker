@@ -35,6 +35,10 @@ const (
 
 var ratings = []Rating{Green, Yellow, Red, Info}
 
+// Rank orders ratings for summaries, which take the best rating offered:
+// green beats yellow beats red beats info.
+var Rank = map[Rating]int{Info: 0, Red: 1, Yellow: 2, Green: 3}
+
 // Component is the cryptographic role of an algorithm.
 type Component string
 

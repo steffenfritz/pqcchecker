@@ -62,6 +62,22 @@ func execRun(ctx context.Context, prog string, args ...string) ([]byte, []byte, 
 	return stdout.Bytes(), stderr.Bytes(), err
 }
 
+// FirstLine returns the first non-empty line of b, for error reasons.
+func FirstLine(b []byte) string {
+	for line := range strings.Lines(string(bytes.TrimSpace(b))) {
+		return strings.TrimSpace(line)
+	}
+	return ""
+}
+
+// Describe turns a failed program run into a short reason.
+func Describe(err error, stderr []byte) string {
+	if s := FirstLine(stderr); s != "" {
+		return fmt.Sprintf("%s (%v)", s, err)
+	}
+	return err.Error()
+}
+
 // Prefixes are the install locations in priority order: the base system,
 // then FreeBSD ports or Intel Homebrew, then Apple silicon Homebrew.
 var Prefixes = []string{"usr/", "usr/local/", "opt/homebrew/"}

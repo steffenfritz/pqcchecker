@@ -167,6 +167,18 @@ func TestSummary(t *testing.T) {
 		})
 	}
 
+	t.Run("no green claim without library evidence", func(t *testing.T) {
+		r := Rater{DB: embedded(t), Profile: rules.NIST, Lib: &Library{}}
+		f := r.Summary(where, []string{"X25519MLKEM768"}, both)
+		if !strings.Contains(f.Reason, "TLS library support unknown") {
+			t.Errorf("got %+v", f)
+		}
+		r, _ = rater(t, openssl41(t, prog), rules.NIST)
+		if f := r.Summary(where, []string{"X25519MLKEM768"}, both); strings.Contains(f.Reason, "unknown") {
+			t.Errorf("confirmed support: %+v", f)
+		}
+	})
+
 	t.Run("assumed library is named", func(t *testing.T) {
 		db := embedded(t)
 		run := newFakeRun(libressl(t, prog, "4.4.0"))

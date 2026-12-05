@@ -1,7 +1,6 @@
 package rules
 
 import (
-	"slices"
 	"testing"
 )
 
@@ -101,12 +100,6 @@ func TestSoftwareLookup(t *testing.T) {
 		}
 		if _, ok := db.Canonical(TLSGroup, "nosuchgroup"); ok {
 			t.Error("Canonical(nosuchgroup) found a name")
-		}
-	})
-
-	t.Run("names", func(t *testing.T) {
-		if got := db.Names(TLSGroup, "ecdh-p256"); !slices.Contains(got, "prime256v1") {
-			t.Errorf("Names(ecdh-p256) = %v", got)
 		}
 	})
 }

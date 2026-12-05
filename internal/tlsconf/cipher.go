@@ -7,6 +7,7 @@ import (
 
 	"github.com/steffenfritz/pqcchecker/internal/checks"
 	"github.com/steffenfritz/pqcchecker/internal/rules"
+	"github.com/steffenfritz/pqcchecker/internal/sysenv"
 )
 
 // cipherStringChars is the allow-list for cipher strings passed to openssl
@@ -41,7 +42,7 @@ func (r Rater) CipherString(ctx context.Context, w Where, s string) []checks.Fin
 	}
 	out, stderr, err := l.run(ctx, "/"+l.Prog, args...)
 	if err != nil {
-		return []checks.Finding{w.info(rules.Cipher, s, "cipher string not expanded: openssl ciphers: "+describe(err, stderr))}
+		return []checks.Finding{w.info(rules.Cipher, s, "cipher string not expanded: openssl ciphers: "+sysenv.Describe(err, stderr))}
 	}
 	var fs []checks.Finding
 	for _, c := range parseCipherList(out) {

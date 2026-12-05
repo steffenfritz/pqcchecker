@@ -81,8 +81,6 @@ func (r Rater) supportsGroup(name string) checks.Tristate {
 	return checks.Unknown
 }
 
-var rank = map[rules.Rating]int{rules.Info: 0, rules.Red: 1, rules.Yellow: 2, rules.Green: 3}
-
 // Summary says whether the endpoint offers a post-quantum key exchange
 // (design D8): TLS 1.3 enabled, an effective post-quantum group, and a
 // library that supports it. Its rating is the best one offered, as for SSH.
@@ -97,6 +95,7 @@ func (r Rater) Summary(w Where, groups, versions []string) checks.Finding {
 	tls13 := slices.Contains(versions, "TLSv1.3")
 	var pq, classical []rules.Result
 	var unsupportedPQ string
+	confirmed := false // the library is known to support an offered PQ group
 	for _, g := range groups {
 		res := r.DB.Lookup(rules.TLSGroup, g, 0, r.Profile)
 		switch {
@@ -107,12 +106,13 @@ func (r Rater) Summary(w Where, groups, versions []string) checks.Finding {
 			unsupportedPQ = g
 		default:
 			pq = append(pq, res)
+			confirmed = confirmed || r.Lib.SupportsGroup(g, "TLSv1.3") == checks.Yes
 		}
 	}
 	best := func(rs []rules.Result) rules.Rating {
 		b := rules.Info
 		for _, res := range rs {
-			if rank[res.Rating] > rank[b] {
+			if rules.Rank[res.Rating] > rules.Rank[b] {
 				b = res.Rating
 			}
 		}
@@ -123,6 +123,9 @@ func (r Rater) Summary(w Where, groups, versions []string) checks.Finding {
 	case tls13 && len(pq) > 0:
 		f.Rating = best(pq)
 		f.Reason = w.Endpoint + ": post-quantum key exchange offered"
+		if !confirmed {
+			f.Reason += " (TLS library support unknown)"
+		}
 	case len(pq) > 0:
 		f.Rating = best(classical)
 		f.Reason = w.Endpoint + ": no post-quantum key exchange: TLS 1.3 is disabled, post-quantum groups need TLS 1.3"

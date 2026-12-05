@@ -3,7 +3,6 @@ package openssh
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -164,7 +163,7 @@ func (r *run) server(in install) {
 	if err != nil {
 		r.add(checks.Finding{
 			Path: "/" + in.sshd, Outcome: checks.Skipped,
-			Reason: "sshd -T: " + describe(err, stderr) + " (the effective server configuration usually needs root)",
+			Reason: "sshd -T: " + sysenv.Describe(err, stderr) + " (the effective server configuration usually needs root)",
 		})
 		r.fallback(conf, in)
 		return
@@ -192,7 +191,7 @@ func (r *run) client(in install) {
 	conf := r.scan(files, true)
 	out, stderr, err := r.env.Run(r.ctx, "/"+in.ssh, "-G", clientHost)
 	if err != nil {
-		r.add(checks.Finding{Path: "/" + in.ssh, Outcome: checks.Skipped, Reason: "ssh -G: " + describe(err, stderr)})
+		r.add(checks.Finding{Path: "/" + in.ssh, Outcome: checks.Skipped, Reason: "ssh -G: " + sysenv.Describe(err, stderr)})
 		r.summary("client", nil, false)
 		return
 	}
@@ -267,8 +266,6 @@ func (r *run) fallback(conf map[string]directive, in install) {
 	r.keyFiles("server host key", keys)
 }
 
-var rank = map[rules.Rating]int{rules.Info: 0, rules.Red: 1, rules.Yellow: 2, rules.Green: 3}
-
 // summary reports whether a post-quantum key exchange is offered. Its
 // rating is the best rating among the offered methods.
 func (r *run) summary(side string, kex []rules.Result, known bool) {
@@ -280,7 +277,7 @@ func (r *run) summary(side string, kex []rules.Result, known bool) {
 	}
 	pq := false
 	for _, res := range kex {
-		if rank[res.Rating] > rank[f.Rating] {
+		if rules.Rank[res.Rating] > rules.Rank[f.Rating] {
 			f.Rating = res.Rating
 		}
 		pq = pq || res.PQ
@@ -349,12 +346,4 @@ func (r *run) userKeys() {
 			r.keyFile("user key", path.Join(dir, name), false)
 		}
 	}
-}
-
-// describe turns a failed program run into a short reason.
-func describe(err error, stderr []byte) string {
-	if s := firstLine(stderr); s != "" {
-		return fmt.Sprintf("%s (%v)", s, err)
-	}
-	return err.Error()
 }

@@ -1,7 +1,6 @@
 package openssh
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -253,12 +252,4 @@ func readString(b []byte) (s, rest []byte, ok bool) {
 		return nil, b, false
 	}
 	return b[4 : 4+n], b[4+n:], true
-}
-
-// firstLine returns the first non-empty line of b, for error reasons.
-func firstLine(b []byte) string {
-	for line := range strings.Lines(string(bytes.TrimSpace(b))) {
-		return strings.TrimSpace(line)
-	}
-	return ""
 }

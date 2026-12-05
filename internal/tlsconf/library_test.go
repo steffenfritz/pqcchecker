@@ -49,8 +49,7 @@ func TestDetect(t *testing.T) {
 			answers: map[string]fakeResult{"/usr/local/bin/openssl version": {out: "OpenSSL 3.5.4 30 Sep 2025\n"}},
 			server:  "usr/local/sbin/postfix",
 			kind:    OpenSSL, version: "3.5.4", prog: "usr/local/bin/openssl",
-			reason:   "list -tls-groups", // the fake answers nothing else
-			noRunFor: "/usr/bin/openssl",
+			noRunFor: "/usr/bin/openssl", // failed listings fall back silently
 		},
 		{
 			name:    "base system server and library",
@@ -119,7 +118,7 @@ func TestDetect(t *testing.T) {
 			}
 			if f := l.Finding("smtp"); (f != nil) != (tt.reason != "") {
 				t.Errorf("Finding = %+v, want one only with a reason", f)
-			} else if f != nil && (f.Rating != "info" || f.Checker != "smtp") {
+			} else if f != nil && (f.Rating != "info" || f.Checker != "smtp" || (f.Path != "" && f.Path[0] != '/')) {
 				t.Errorf("Finding = %+v", f)
 			}
 			if tt.noRunFor != "" && slices.ContainsFunc(*run.calls, func(c string) bool { return strings.HasPrefix(c, tt.noRunFor+" ") }) {
@@ -187,7 +186,6 @@ func TestSupports(t *testing.T) {
 				{"X25519MLKEM768", "TLSv1.3", checks.No},
 				{"x25519", "TLSv1.3", checks.Unknown}, // no default group data before 3.5
 			},
-			reason: "list -tls-groups -tls1_3",
 		},
 		{
 			name:    "LibreSSL 3.3 from the rule database",

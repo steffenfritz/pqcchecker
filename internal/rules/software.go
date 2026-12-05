@@ -136,16 +136,6 @@ func (db *DB) Default(software, setting, version string) (value []string, ok boo
 	return value, ok
 }
 
-// Names returns all names of the algorithm with the given ID in ctx.
-func (db *DB) Names(ctx Context, algorithmID string) []string {
-	for _, a := range db.Algorithms {
-		if a.ID == algorithmID {
-			return a.Names[ctx]
-		}
-	}
-	return nil
-}
-
 // Canonical returns the name in ctx that matches name case-insensitively,
 // e.g. "X25519" for "x25519" if only one spelling is listed. ok is false if
 // no name matches.
