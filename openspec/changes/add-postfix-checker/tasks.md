@@ -12,7 +12,7 @@
   `postconf -P` is run with `-x` too, so `$name` in master.cf overrides is expanded. `tlsconf.Rater.NoTLS` reports the "TLS disabled" finding, shared with the later mail checkers. The 3.11 fixtures are synthetic (marked in `3.11-x.txt`); only Postfix 3.2.2 was available for recording.
 - [x] 2.3 Protocols, cipher suites and groups per endpoint through `tlsconf` (D5, D6, specs "Protocols and cipher suites by level", "Postfix TLS groups"). Verify with tests for the 3.2 defaults, exclusions, a mandatory client, OpenSSL 3.5 default groups under `bsi`, classical groups under `cnsa2`, and empty group settings.
 - [x] 2.4 Certificates (spec "Server certificates"). Verify with fixture trees: RSA and ECDSA certificates, a key file with mode `0000` that must not be opened, an unreadable certificate (skipped when running as root), a duplicate path listed twice.
-- [ ] 2.5 Register the checker (`Name() == "postfix"`, all four OS) in `cmd/pqcchecker`. Verify with a registry test against a fixture `Env`.
+- [x] 2.5 Register the checker (`Name() == "postfix"`, all four OS) in `cmd/pqcchecker`. Verify with a registry test against a fixture `Env`.
 
 ## 3. Integration checks
 

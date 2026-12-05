@@ -8,6 +8,8 @@ import (
 
 	"github.com/steffenfritz/pqcchecker/internal/checks"
 	"github.com/steffenfritz/pqcchecker/internal/checks/openssh"
+	"github.com/steffenfritz/pqcchecker/internal/checks/postfix"
+	"github.com/steffenfritz/pqcchecker/internal/sysenv"
 )
 
 // version is set at release build time with -ldflags "-X main.version=...".
@@ -15,7 +17,7 @@ var version = "dev"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, deps{
-		checkers:   []checks.Checker{openssh.New(openssh.SystemEnv())},
+		checkers:   []checks.Checker{openssh.New(sysenv.System()), postfix.New(sysenv.System())},
 		isTerminal: stdoutIsTerminal,
 		getenv:     os.Getenv,
 		goos:       runtime.GOOS,
