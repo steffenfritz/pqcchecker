@@ -62,17 +62,26 @@ func TestSoftwareLookup(t *testing.T) {
 			sw, version string
 			first       string // first group, "" = no default known
 			n           int
+			setting     string // "" = Groups
 		}{
-			{"openssl", "3.5.0", "X25519MLKEM768", 8},
-			{"openssl", "3.6.1", "X25519MLKEM768", 8},
-			{"openssl", "4.1.1", "X25519MLKEM768", 11},
-			{"openssl", "3.0.13", "", 0},
-			{"libressl", "3.3.6", "x25519", 3},
-			{"libressl", "4.4.0", "X25519MLKEM768", 4},
-			{"libressl", "2.9.0", "", 0},
+			{"openssl", "3.5.0", "X25519MLKEM768", 8, ""},
+			{"openssl", "3.6.1", "X25519MLKEM768", 8, ""},
+			{"openssl", "4.1.1", "X25519MLKEM768", 11, ""},
+			{"openssl", "3.0.13", "", 0, ""},
+			{"libressl", "3.3.6", "x25519", 3, ""},
+			{"libressl", "4.4.0", "X25519MLKEM768", 4, ""},
+			{"libressl", "2.9.0", "", 0, ""},
+			// Spec rule-database "libtls default groups data".
+			{"libressl", "4.4.0", "X25519MLKEM768", 4, "LibtlsGroups"},
+			{"libressl", "4.3.0", "x25519", 3, "LibtlsGroups"},
+			{"libressl", "2.9.0", "", 0, "LibtlsGroups"},
 		}
 		for _, tt := range tests {
-			v, ok := db.Default(tt.sw, "Groups", tt.version)
+			setting := tt.setting
+			if setting == "" {
+				setting = "Groups"
+			}
+			v, ok := db.Default(tt.sw, setting, tt.version)
 			if tt.first == "" {
 				if ok {
 					t.Errorf("Default(%s %s) = %v, want none", tt.sw, tt.version, v)

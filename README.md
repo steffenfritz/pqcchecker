@@ -15,11 +15,12 @@ Early development, no release yet.
 - **Checkers:**
   - OpenSSH (`ssh`): server and client algorithms (key exchange, ciphers, MACs, host key and public key signature algorithms), server host keys, the invoking user's public keys (in `~/.ssh` and named by `IdentityFile`) and `authorized_keys`.
   - Postfix (`postfix`): per endpoint (SMTP server, SMTP client, `master.cf` services with TLS overrides) the TLS security level, protocol versions, cipher suites, TLS groups, server certificates and whether a post-quantum key exchange is offered. Values come from `postconf`; Postfix is never started.
+  - OpenSMTPD (`opensmtpd`): per listener (`listen on`) and relay (`action … relay`) the TLS mode (STARTTLS offered or required, implicit TLS, opportunistic or none), protocol versions, cipher suites, the libtls default TLS groups, certificates and whether a post-quantum key exchange is offered. `smtpd.conf` is parsed directly; `smtpd` is never run, because its config test loads the private keys. Endpoints without TLS are red, loopback-only ones info.
 - **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
 - **Output:** a text report on the terminal.
-- **Rule database:** version `2026.12.2`. Every rating is derived from the sources listed under [Profiles](#profiles).
+- **Rule database:** version `2026.12.3`. Every rating is derived from the sources listed under [Profiles](#profiles).
 
-Planned: more checkers (Dovecot, OpenSMTPD, TLS libraries, web servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
+Planned: more checkers (Dovecot, TLS libraries, web servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 
 ## Install
 
@@ -47,7 +48,7 @@ pqcchecker [--profile nist|bsi|cnsa2] [--only name[,name...]]
 | Option | Meaning |
 |---|---|
 | `--profile nist\|bsi\|cnsa2` | guidance the ratings follow (default `nist`) |
-| `--only ssh,postfix` | run only the named checkers |
+| `--only ssh,postfix,opensmtpd` | run only the named checkers |
 | `--verbose` | also list green findings |
 | `--no-color` | never color the output (also: `NO_COLOR=1`) |
 | `--version` | print the tool and rule database version |
@@ -59,16 +60,17 @@ pqcchecker                  # SSH client, your keys, server if readable
 sudo pqcchecker             # also the effective sshd configuration
 pqcchecker --profile bsi    # rate against BSI TR-02102
 pqcchecker --only postfix   # only the Postfix TLS configuration
+pqcchecker --only opensmtpd # only the OpenSMTPD TLS configuration
 ```
 
-Without root, the server check is reported as skipped; this does not change the exit code. The Postfix check needs no root; certificate files that are not readable are reported as skipped.
+Without root, the server check is reported as skipped; this does not change the exit code. The Postfix and OpenSMTPD checks need no root; configuration and certificate files that are not readable are reported as skipped.
 
 ### Example
 
 Shortened output on a macOS client with the OpenSSH defaults:
 
 ```
-pqcchecker dev, rules 2026.12.2, profile nist, darwin
+pqcchecker dev, rules 2026.12.3, profile nist, darwin
 
 ssh
 +--------+-----------+-------------------------------+-------------------------------------------+------+

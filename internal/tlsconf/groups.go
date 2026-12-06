@@ -144,3 +144,20 @@ func (r Rater) Summary(w Where, groups, versions []string) checks.Finding {
 	}
 	return f
 }
+
+// LibtlsGroups rates the default groups of libtls, which sets its own list
+// instead of the libssl default (OpenSMTPD has no group setting). Only
+// LibreSSL's libtls defaults are known; libtls on OpenSSL (libretls) is
+// reported as unknown.
+func (r Rater) LibtlsGroups(w Where) (fs []checks.Finding, groups []string) {
+	var defaults []string
+	ok := false
+	if r.Lib.Kind == LibreSSL {
+		defaults, ok = r.DB.Default(LibreSSL, "LibtlsGroups", r.Lib.Version)
+	}
+	if !ok {
+		return []checks.Finding{w.info(rules.Kex, "", "libtls default groups unknown: "+r.Lib.String())}, nil
+	}
+	w.Configured = checks.No
+	return r.Groups(w, strings.Join(defaults, ":"))
+}
