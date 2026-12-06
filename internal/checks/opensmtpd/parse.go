@@ -13,10 +13,12 @@ import (
 // The lexer follows yylex/lgetc of usr.sbin/smtpd/parse.y 1.303 (design
 // D1). Only the four directives the checker rates are interpreted.
 
-// token is one lexical token. Quoted strings are never keywords.
+// token is one lexical token. Quoted strings are never keywords; punct
+// tokens are single characters such as "{" or "<", never STRINGs.
 type token struct {
 	s      string
 	quoted bool
+	punct  bool
 }
 
 // pos is where a statement starts.
@@ -121,7 +123,7 @@ func (c *config) file(fsys fs.FS, p string, depth int) {
 func kw(t token, s string) bool { return !t.quoted && t.s == s }
 
 // isString is a STRING in parse.y terms: quoted, or a word that is no keyword.
-func isString(t token) bool { return t.quoted || !keywords[t.s] }
+func isString(t token) bool { return t.quoted || !t.punct && !keywords[t.s] }
 
 func (c *config) statement(fsys fs.FS, st stmt, depth int) {
 	t := st.toks
@@ -236,6 +238,21 @@ func (a *args) table() (string, bool) {
 	return "", false
 }
 
+// filter consumes the argument of `filter`: a name, a chain "{ a, b }"
+// (which may span lines) or nothing.
+func (a *args) filter() bool {
+	if a.done() || !kw(a.toks[a.i], "{") {
+		a.optString()
+		return true
+	}
+	for a.i++; !a.done(); {
+		if kw(a.next(), "}") {
+			return true
+		}
+	}
+	return false
+}
+
 // optTable consumes a table argument if one follows.
 func (a *args) optTable() {
 	if !a.done() && (kw(a.toks[a.i], "<") || isString(a.toks[a.i])) {
@@ -282,7 +299,7 @@ func (c *config) listen(st stmt) {
 		case kw(t, "tls"):
 			l.mode = t.s
 		case kw(t, "filter"):
-			a.optString()
+			ok = a.filter()
 		case kw(t, "auth"), kw(t, "auth-optional"):
 			a.optTable()
 		case kw(t, "hostnames"):
@@ -338,7 +355,7 @@ func (c *config) relay(st stmt) {
 			r.tls = true
 			a.optional("no-verify")
 		case kw(t, "filter"):
-			a.optString()
+			ok = a.filter()
 		default:
 			c.problem(st, fmt.Sprintf("unknown relay option %q; relay not rated", t.s))
 			return
@@ -395,15 +412,20 @@ func (l *lexer) getc() int {
 func (l *lexer) unget() { l.i-- }
 
 // statement returns the next statement. msg is set when the statement
-// could not be lexed; more is false at the end of the file.
+// could not be lexed; more is false at the end of the file. Newlines
+// inside braces do not end a statement (optnl in the grammar).
 func (l *lexer) statement() (st stmt, msg string, more bool) {
 	st.pos = pos{l.file, l.line}
+	depth := 0
 	for {
 		t, c, err := l.token()
 		switch {
 		case err != nil:
 			l.skipLine()
 			return st, err.Error(), l.i < len(l.src)
+		case c == '\n' && depth > 0:
+			l.line++
+			continue
 		case c == '\n':
 			l.line++
 			return st, "", true
@@ -412,6 +434,12 @@ func (l *lexer) statement() (st stmt, msg string, more bool) {
 		}
 		if len(st.toks) == 0 {
 			st.line = l.line
+		}
+		switch {
+		case kw(t, "{"):
+			depth++
+		case kw(t, "}") && depth > 0:
+			depth--
 		}
 		st.toks = append(st.toks, t)
 	}
@@ -468,7 +496,7 @@ func (l *lexer) token() (token, int, error) {
 			}
 			return token{s: b.String()}, 0, nil
 		default:
-			return token{s: string(rune(c))}, 0, nil
+			return token{s: string(rune(c)), punct: true}, 0, nil
 		}
 	}
 }

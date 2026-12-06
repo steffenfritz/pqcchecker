@@ -21,7 +21,7 @@
 - [x] 3.1 Run `gofmt -l .`, `go vet ./...`, `go test ./...`, the eight cross-builds (linux, freebsd, openbsd, darwin × amd64, arm64) and `golangci-lint` if available. Verify that all pass.
   `golangci-lint` is not installed locally; CI runs it.
 - [ ] 3.2 Run `pqcchecker --only opensmtpd` on a host with OpenSMTPD (OpenBSD preferred; the development machine has none). Verify that the default configuration shows `listen on lo0` as local only and `action "outbound"` with libtls groups.
-  Open: needs a host with OpenSMTPD. Locally (macOS) the run reports `not_found` "OpenSMTPD (smtpd) not found" as expected.
+  First run on OpenBSD (amd64, custom `smtpd.conf`): the relay was rated with the old libtls groups (`x25519, secp256r1, secp384r1`, no post-quantum key exchange) and DHE suites as a client. Four listeners were rejected because `filter { … }` chains were not parsed, and the group hint advised a group setting OpenSMTPD lacks; both fixed. Open: re-run to confirm the listeners.
 - [x] 3.3 Update README (status, checker list) and DESIGN.md ("Checks" item 4, checker names). Run `openspec validate add-opensmtpd-checker --strict`. Verify that it passes.
 - [x] 3.4 Run `/ponytail-review` on the diff and fix its findings.
   Fixed: relay with `host <table> tls` was labelled opportunistic; pki references were lowercased although smtpd looks them up as written; a pki defined below its listener was accepted although smtpd exits; a listener cipher string with only DHE suites gave no finding; the unused `key` and position fields of `pki` were removed.

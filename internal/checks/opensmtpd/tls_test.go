@@ -250,8 +250,13 @@ func TestTLSSettings(t *testing.T) {
 
 	t.Run("older LibreSSL", func(t *testing.T) {
 		fs := of(runWith(t, system(certs+"listen on em0 tls pki mail\n", nil), libressl(t, "4.3.0"), rules.NIST), listener)
-		if s := summary(t, fs); !strings.HasSuffix(s.Reason, "no post-quantum key exchange offered") {
+		if s := summary(t, fs); !strings.HasSuffix(s.Reason, "no post-quantum key exchange offered") || !strings.Contains(s.Hint, "LibreSSL >= 4.4") {
 			t.Errorf("summary %+v", s)
+		}
+		for _, f := range fs {
+			if f.Component == rules.Kex && f.Hint != "" && !strings.Contains(f.Hint, "libtls") {
+				t.Errorf("group hint suggests a setting OpenSMTPD lacks: %+v", f)
+			}
 		}
 	})
 

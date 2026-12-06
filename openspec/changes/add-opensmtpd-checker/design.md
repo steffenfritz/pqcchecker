@@ -29,7 +29,7 @@ Facts from `smtpd.conf(5)` (OpenBSD-current, April 4, 2026), `smtpd(8)` (OpenBSD
 - the character classes, quoting, escapes, comments and continuation of `yylex`/`lgetc` (see Context);
 - `name = value` defines a macro; `$name` at the start of an unquoted token is replaced by the value, which is lexed again; quoted strings are not expanded; an undefined macro makes the line an `info` finding;
 - `include "path"` reads the file in place, absolute paths only, at most 16 levels, through `sysenv.ReadFile`;
-- only `pki`, `listen on`, `action … relay` and `smtp ciphers` are interpreted; every other line is ignored. Their options follow the grammar of `parse.y` 1.303; options with an optional argument (`filter`, `auth`, `auth-optional`, `backup`) use the `parse.y` keyword list to tell an argument from the next option.
+- only `pki`, `listen on`, `action … relay` and `smtp ciphers` are interpreted; every other line is ignored. Their options follow the grammar of `parse.y` 1.303; options with an optional argument (`filter`, `auth`, `auth-optional`, `backup`) use the `parse.y` keyword list to tell an argument from the next option. Single-character tokens such as `{` or `<` are never STRINGs. `filter` also takes a chain `{ a, b }`; newlines inside braces do not end a statement (`'{' optnl filter_list '}'`).
 
 A line the checker cannot interpret (e.g. a `listen on` with an unknown option) gives one `info` finding with file and line, the endpoint is not rated, and the checker continues. Ratings never depend on a guess.
 
@@ -52,7 +52,7 @@ A line the checker cannot interpret (e.g. a `listen on` with an unknown option) 
 - TLS 1.3 cipher suites: the library default (`Rater.TLS13Suites` without a list). LibreSSL enables all TLS 1.3 suites when the cipher list names none; OpenSMTPD has no TLS 1.3 suite setting.
 
 ### D6: Groups are the libtls default
-OpenSMTPD never sets groups, so the libtls default applies. In LibreSSL it is `TLS_ECDHE_CURVES`, which is not the libssl default list the rule database holds today (D7 of `add-tls-foundation`). `tlsconf` gets `Rater.LibtlsGroups(w)`: it rates the `LibtlsGroups` default of the detected `libressl` version with configured state `no`. For OpenSSL (libtls on OpenSSL, i.e. libretls) or an unknown version it reports one `info` finding "libtls default groups unknown" and the summary says the key exchange list is unknown.
+OpenSMTPD never sets groups, so the libtls default applies. In LibreSSL it is `TLS_ECDHE_CURVES`, which is not the libssl default list the rule database holds today (D7 of `add-tls-foundation`). `tlsconf` gets `Rater.LibtlsGroups(w)`: it rates the `LibtlsGroups` default of the detected `libressl` version with configured state `no`. For OpenSSL (libtls on OpenSSL, i.e. libretls) or an unknown version it reports one `info` finding "libtls default groups unknown" and the summary says the key exchange list is unknown. The generic hint `tls-group-add-pq` advises changing the group setting, which OpenSMTPD lacks; the checker replaces it with the hint `libtls-group-add-pq` (upgrade to LibreSSL ≥ 4.4, Q-T1, Q-L6).
 
 ### D7: Rule data `LibtlsGroups`
 `software` entry `libressl` gets defaults `LibtlsGroups`, spelled like the existing `Groups` entries (`P-256`/`P-384` as `secp256r1`/`secp384r1`):

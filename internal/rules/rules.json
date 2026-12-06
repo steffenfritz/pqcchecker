@@ -1530,6 +1530,9 @@
     }
   ],
   "hints": {
+    "libtls-group-add-pq": {
+      "default": "The TLS groups are the libtls default; OpenSMTPD and other libtls programs cannot set them. LibreSSL >= 4.4 puts X25519MLKEM768 first in that default: upgrade LibreSSL (on OpenBSD, the release that ships 4.4). Hybrid groups need TLS 1.3."
+    },
     "kex-mlkem1024": {
       "default": "Hybrid ML-KEM-768 is in use. CNSA 2.0 requires ML-KEM-1024.",
       "tls-group": "Hybrid ML-KEM-768 is in use. CNSA 2.0 requires ML-KEM-1024: offer SecP384r1MLKEM1024 or MLKEM1024."

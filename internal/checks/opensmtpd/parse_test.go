@@ -166,6 +166,24 @@ action "a" relay host "smtp://$ext"
 			want:  "problem etc/mail/smtpd.conf:1 pki late not defined before this listener: smtpd refuses this configuration; listener not rated\n",
 		},
 		{
+			name: "filter chains",
+			files: map[string]string{conf: "pki mail cert \"/c\"\n" +
+				"filter rdns phase connect match !rdns disconnect \"550 no rDNS\"\n" +
+				"listen on egress tls pki mail filter { rdns, \"rspamd\",\n  senderscore }\n" +
+				"listen on lo0 filter \"one\"\n" +
+				"action \"out\" relay filter {\n  dkimsign\n}\n" +
+				"listen on em0 filter { open\n"},
+			want: "listen etc/mail/smtpd.conf:3 iface=egress port= mode=tls pki=[mail] ciphers= protocols=\n" +
+				"listen etc/mail/smtpd.conf:5 iface=lo0 port= mode= pki=[] ciphers= protocols=\n" +
+				"relay etc/mail/smtpd.conf:6 name=out host= tls=false pki= ciphers= protocols=\n" +
+				"problem etc/mail/smtpd.conf:9 missing or invalid argument for listen option \"filter\"; listener not rated\n",
+		},
+		{
+			name:  "punctuation is no STRING",
+			files: map[string]string{conf: "listen on em0 tag {\n}\n"},
+			want:  "problem etc/mail/smtpd.conf:1 missing or invalid argument for listen option \"tag\"; listener not rated\n",
+		},
+		{
 			name:  "unterminated quote",
 			files: map[string]string{conf: "listen on em0 hostname \"open\n"},
 			want:  "problem etc/mail/smtpd.conf:1 unterminated quoted string\n",
