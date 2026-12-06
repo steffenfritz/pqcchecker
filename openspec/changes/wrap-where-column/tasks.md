@@ -2,7 +2,8 @@
 
 ## 1. Report
 
-- [x] 1.1 Wrap the `WHERE` cell in `writeTable` (spec "Wrapped WHERE cells"). Verify with table-driven tests for the wrap function and a golden file with a long reason and a long path, plus the existing equal-width and color-layout checks.
+- [x] 1.1 Wrap the `WHERE` cell in `writeTable` (spec "Wrapped cells on a terminal"). Verify with table-driven tests for the wrap function and a golden file with a long reason and a long path, plus the existing equal-width and color-layout checks.
+- [x] 1.2 Split long `ALGORITHM` cells before `@`, and wrap only when standard output is a terminal. Verify with tests for the split function, a `wrap` golden file next to the unwrapped ones, and CLI tests for terminal and pipe.
 
 ## 2. Checks
 

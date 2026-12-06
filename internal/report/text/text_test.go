@@ -29,6 +29,7 @@ func sample(rulesVersion string) Report {
 			{Checker: "ssh", Component: rules.Kex, Algorithm: "ecdh-sha2-nistp256", Rating: rules.Yellow, Outcome: checks.OK, Reason: "server KexAlgorithms", Hint: hint},
 			{Checker: "ssh", Component: rules.MAC, Rating: rules.Info, Outcome: checks.OK, Reason: "server MACs: built-in default"},
 			{Checker: "tls", Rating: rules.Info, Outcome: checks.NotFound, Reason: "no TLS server found", Hint: "Ignore if no TLS server is expected."},
+			{Checker: "ssh", Component: rules.Signature, Algorithm: "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com", Rating: rules.Yellow, Outcome: checks.OK, Reason: "client HostKeyAlgorithms (built-in default)"},
 			{Checker: "tls", Component: rules.Key, Algorithm: "rsaEncryption", KeySize: 2048, Path: "/etc/ssl/mail.fullchain.pem#2",
 				Rating: rules.Yellow, Outcome: checks.OK, Reason: "OpenSMTPD listen on 192.0.2.1 port 25 (STARTTLS offered)", Hint: "Use at least 3072-bit keys."},
 			{Checker: "tls", Path: "/usr/local/etc/mail/a-very-long-directory-name-without-any-spaces-at-all/smtpd.conf",
@@ -47,6 +48,7 @@ func TestWriteGolden(t *testing.T) {
 		{"verbose", sample("2027.1.0"), Options{Verbose: true}},
 		{"color", sample("2027.1.0"), Options{Color: true}},
 		{"seed", sample("0.0.0-seed"), Options{}},
+		{"wrap", sample("2027.1.0"), Options{Wrap: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -148,6 +150,20 @@ func TestWrap(t *testing.T) {
 			if len(line) > tt.n {
 				t.Errorf("wrap(%q, %d): line %q longer than %d", tt.in, tt.n, line, tt.n)
 			}
+		}
+	}
+}
+
+func TestSplitAlgorithm(t *testing.T) {
+	for in, want := range map[string]string{
+		"sk-ecdsa-sha2-nistp256-cert-v01@openssh.com": "sk-ecdsa-sha2-nistp256-cert-v01|@openssh.com",
+		"sk-ssh-ed25519@openssh.com 256 bit":          "sk-ssh-ed25519|@openssh.com 256 bit",
+		"chacha20-poly1305@openssh.com":               "chacha20-poly1305@openssh.com",        // short enough
+		"diffie-hellman-group-exchange-sha256":        "diffie-hellman-group-exchange-sha256", // no @
+		"@openssh.com-is-not-split-at-position-zero":  "@openssh.com-is-not-split-at-position-zero",
+	} {
+		if got := strings.Join(splitAlgorithm(in, 32), "|"); got != want {
+			t.Errorf("splitAlgorithm(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

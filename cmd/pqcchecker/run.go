@@ -119,6 +119,7 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 	}, text.Options{
 		Color:   !*noColor && d.getenv("NO_COLOR") == "" && d.isTerminal(),
 		Verbose: *verbose,
+		Wrap:    d.isTerminal(),
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "pqcchecker: %v\n", err)

@@ -37,6 +37,10 @@ func ok(r rules.Rating) checks.Finding {
 	return checks.Finding{Checker: "ssh", Rating: r, Outcome: checks.OK}
 }
 
+// long has a WHERE cell the terminal output wraps.
+var long = checks.Finding{Checker: "ssh", Rating: rules.Info, Outcome: checks.OK,
+	Reason: "OpenSMTPD listen on 192.0.2.1 port 25 (STARTTLS offered): local only, no TLS at all"}
+
 func TestRun(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -74,6 +78,9 @@ func TestRun(t *testing.T) {
 		{name: "NO_COLOR", args: []string{"--verbose"}, terminal: true, env: map[string]string{"NO_COLOR": "1"}, notOut: []string{"\x1b"}},
 		{name: "--no-color", args: []string{"--verbose", "--no-color"}, terminal: true, notOut: []string{"\x1b"}},
 		{name: "pipe has no color", args: []string{"--verbose"}, terminal: false, notOut: []string{"\x1b"}},
+		{name: "terminal wraps long cells", args: []string{"--no-color"}, terminal: true, fixed: []checks.Finding{long},
+			notOut: []string{long.Reason}, wantOut: []string{"OpenSMTPD listen on 192.0.2.1 port 25"}},
+		{name: "pipe keeps whole lines", terminal: false, fixed: []checks.Finding{long}, wantOut: []string{long.Reason}},
 		{name: "unsupported OS", goos: "netbsd", wantCode: 3,
 			wantErr: "no selected checker supports netbsd (supported: darwin, linux)", wantNotRun: true},
 		{name: "unexpected argument", args: []string{"extra"}, wantCode: 3, wantErr: `unexpected argument "extra"`, wantNotRun: true},

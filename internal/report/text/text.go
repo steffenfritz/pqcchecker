@@ -24,6 +24,7 @@ type Report struct {
 type Options struct {
 	Color   bool // ANSI colors for ratings
 	Verbose bool // also list green findings
+	Wrap    bool // wrap long WHERE and ALGORITHM cells; only for a terminal, so grep sees whole lines
 }
 
 var colors = map[string]string{
@@ -94,14 +95,18 @@ func writeTable(b *strings.Builder, fs []checks.Finding, o Options) {
 		rows = append(rows, []string{label(f), string(f.Component), algorithm(f), where(f), ref})
 	}
 
-	// cells[i][j] holds the lines of cell j in row i; only WHERE wraps.
+	// cells[i][j] holds the lines of cell j in row i.
 	cells := make([][][]string, len(rows))
 	for i, row := range rows {
 		cells[i] = make([][]string, len(row))
 		for j, cell := range row {
-			cells[i][j] = []string{cell}
-			if j == whereColumn {
+			switch {
+			case o.Wrap && j == whereColumn:
 				cells[i][j] = wrap(cell, whereWidth)
+			case o.Wrap && j == algorithmColumn:
+				cells[i][j] = splitAlgorithm(cell, algorithmWidth)
+			default:
+				cells[i][j] = []string{cell}
 			}
 		}
 	}
@@ -155,12 +160,23 @@ func writeTable(b *strings.Builder, fs []checks.Finding, o Options) {
 	}
 }
 
-// whereWidth is where the WHERE column wraps, so that long reasons and
-// paths do not make every table line wider than a terminal.
+// Wrap points that keep tables narrower than a terminal. WHERE wraps at
+// spaces; ALGORITHM only before "@", so names stay recognisable.
 const (
-	whereColumn = 3
-	whereWidth  = 60
+	algorithmColumn = 2
+	algorithmWidth  = 32
+	whereColumn     = 3
+	whereWidth      = 60
 )
+
+// splitAlgorithm breaks an algorithm cell longer than n before its last
+// "@": "sk-ecdsa-sha2-nistp256-cert-v01" and "@openssh.com".
+func splitAlgorithm(s string, n int) []string {
+	if i := strings.LastIndex(s, "@"); len(s) > n && i > 0 {
+		return []string{s[:i], s[i:]}
+	}
+	return []string{s}
+}
 
 // wrap splits s into lines of at most n bytes, breaking at spaces. A word
 // longer than n, such as a long path, is cut.
