@@ -155,3 +155,18 @@ func TestTLS13Suites(t *testing.T) {
 		t.Errorf("unknown library %+v", fs)
 	}
 }
+
+func TestLibtlsCiphers(t *testing.T) {
+	for in, want := range map[string]string{
+		"":             "TLSv1.3:TLSv1.2+AEAD+ECDHE:TLSv1.2+AEAD+DHE",
+		"SECURE":       "TLSv1.3:TLSv1.2+AEAD+ECDHE:TLSv1.2+AEAD+DHE",
+		"compat":       "HIGH:!aNULL",
+		"legacy":       "HIGH:MEDIUM:!aNULL",
+		"insecure":     "ALL:!aNULL:!eNULL",
+		"ECDHE+AESGCM": "ECDHE+AESGCM",
+	} {
+		if got := LibtlsCiphers(in); got != want {
+			t.Errorf("LibtlsCiphers(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

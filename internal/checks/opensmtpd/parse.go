@@ -62,6 +62,7 @@ type relay struct {
 type config struct {
 	pkis      map[string]*pki // by lowercased name, as parse.y stores them
 	ciphers   string          // `smtp ciphers`; "" = not set
+	ciphersAt pos             // where `smtp ciphers` is set
 	listeners []listener
 	relays    []relay
 	problems  []problem
@@ -144,7 +145,7 @@ func (c *config) statement(fsys fs.FS, st stmt, depth int) {
 			c.problem(st, "cannot interpret smtp ciphers")
 			return
 		}
-		c.ciphers = t[2].s
+		c.ciphers, c.ciphersAt = t[2].s, st.pos
 	case kw(t[0], "listen"):
 		c.listen(st)
 	case kw(t[0], "action") && len(t) > 2 && kw(t[2], "relay"):

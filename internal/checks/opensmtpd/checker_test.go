@@ -13,12 +13,21 @@ import (
 )
 
 func runChecker(t *testing.T, files map[string]string, p rules.Profile) []checks.Finding {
+	return runWith(t, files, nil, p)
+}
+
+// runWith answers program runs from answers ("path arg arg" -> stdout);
+// everything else fails like a program exiting non-zero.
+func runWith(t *testing.T, files, answers map[string]string, p rules.Profile) []checks.Finding {
 	t.Helper()
 	db, err := rules.Embedded()
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := func(context.Context, string, ...string) ([]byte, []byte, error) {
+	run := func(_ context.Context, prog string, args ...string) ([]byte, []byte, error) {
+		if out, ok := answers[strings.Join(append([]string{prog}, args...), " ")]; ok {
+			return []byte(out), nil, nil
+		}
 		return nil, nil, errors.New("exit status 1")
 	}
 	return New(sysenv.Env{FS: os.DirFS(tree(t, files)), Run: run}).Run(context.Background(), db, p)

@@ -79,3 +79,22 @@ func (r Rater) TLS13Suites(w Where, configured []string) []checks.Finding {
 	}
 	return fs
 }
+
+// LibtlsCiphers returns the cipher string libtls uses for value, following
+// tls_config_set_ciphers() in libtls/tls_config.c 1.75: the keywords
+// "secure"/"default" (also the libtls default for an empty value),
+// "compat", "legacy" and "all"/"insecure" stand for fixed strings; any
+// other value is used as is.
+func LibtlsCiphers(value string) string {
+	switch strings.ToLower(value) {
+	case "", "secure", "default":
+		return "TLSv1.3:TLSv1.2+AEAD+ECDHE:TLSv1.2+AEAD+DHE"
+	case "compat":
+		return "HIGH:!aNULL"
+	case "legacy":
+		return "HIGH:MEDIUM:!aNULL"
+	case "all", "insecure":
+		return "ALL:!aNULL:!eNULL"
+	}
+	return value
+}
