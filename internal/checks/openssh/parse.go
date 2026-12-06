@@ -74,14 +74,15 @@ type configFile struct{ path, base string }
 // scanConfig records the first value of each keyword in the global section
 // of the given files, in order, following Include. The global section ends
 // at the first Match, or for the client at the first Host whose patterns are
-// not all "*". Conditional settings are deliberately not evaluated.
-func scanConfig(fsys fs.FS, files []configFile, client bool) (map[string]directive, []fileProblem) {
+// not all "*". Conditional settings are deliberately not evaluated. For the
+// client it also returns every IdentityFile value from all blocks.
+func scanConfig(fsys fs.FS, files []configFile, client bool) (map[string]directive, []string, []fileProblem) {
 	s := &scanner{fsys: fsys, client: client, found: map[string]directive{}}
 	for _, f := range files {
 		s.base, s.stop = f.base, false
 		s.file(f.path, 0)
 	}
-	return s.found, s.problems
+	return s.found, s.ids, s.problems
 }
 
 type scanner struct {
@@ -90,6 +91,7 @@ type scanner struct {
 	client   bool
 	stop     bool
 	found    map[string]directive
+	ids      []string // client IdentityFile values from all blocks
 	problems []fileProblem
 }
 
@@ -110,17 +112,15 @@ func (s *scanner) file(p string, depth int) {
 	for line := range strings.Lines(string(data)) {
 		n++
 		kw, val := splitDirective(line)
-		switch k := keyword(kw); {
-		case k == "" || s.stop:
-		case k == "match":
-			s.stop = true
-		case k == "host" && s.client:
-			for pat := range strings.FieldsSeq(val) {
-				if pat != "*" {
-					s.stop = true
-				}
-			}
+		k := keyword(kw)
+		if k == "identityfile" && s.client {
+			s.ids = append(s.ids, val)
+		}
+		switch {
+		case k == "":
 		case k == "include":
+			// Followed after the global section too, for IdentityFile; s.stop
+			// stays set, so nothing else in it is recorded.
 			for pat := range strings.FieldsSeq(val) {
 				if !strings.HasPrefix(pat, "/") {
 					pat = path.Join("/", s.base, pat)
@@ -128,6 +128,15 @@ func (s *scanner) file(p string, depth int) {
 				matches, _ := fs.Glob(s.fsys, strings.TrimPrefix(pat, "/"))
 				for _, m := range matches { // fs.Glob returns lexical order, like OpenSSH
 					s.file(m, depth+1)
+				}
+			}
+		case s.stop:
+		case k == "match":
+			s.stop = true
+		case k == "host" && s.client:
+			for pat := range strings.FieldsSeq(val) {
+				if pat != "*" {
+					s.stop = true
 				}
 			}
 		default:

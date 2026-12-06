@@ -338,3 +338,78 @@ func TestSpecialFiles(t *testing.T) {
 		t.Error("normal key next to special files not reported")
 	}
 }
+
+func TestIdentityFiles(t *testing.T) {
+	files := baseFS(map[string]string{
+		"home/alice/.ssh/config": "Host github.com\n" +
+			"  IdentityFile ~/keys/github\n" +
+			"  IdentityFile \"%d/keys/github\"\n" +
+			"Host *.example.com\n" +
+			"  Include config.d/*\n" +
+			"  IdentityFile ~/keys/%h\n" +
+			"  IdentityFile ~/.ssh/id_ed25519\n" +
+			"  IdentityFile ~/keys/missing\n" +
+			"  IdentityFile relative/key\n",
+		"home/alice/.ssh/config.d/work":  "Match host work\nIdentityFile ~/work/ed.pub\nIdentityFile /home/alice/work/rsa\n",
+		"home/alice/.ssh/id_ed25519.pub": key(t, "ed25519.pub"),
+		"home/alice/.ssh/id_ed25519":     "\x00",
+		"home/alice/keys/github.pub":     key(t, "ecdsa256.pub"),
+		"home/alice/keys/github":         "\x00",
+		"home/alice/keys/missing":        "\x00",
+		"home/alice/keys/%h.pub":         key(t, "rsa1024.pub"),
+		"home/alice/work/ed.pub":         key(t, "ed25519.pub"),
+		"home/alice/work/rsa.pub":        key(t, "rsa1024.pub"),
+		"home/alice/work/rsa":            "\x00",
+	})
+	tests := []struct {
+		profile    rules.Profile
+		p256, ed25 rules.Rating
+	}{
+		{rules.NIST, rules.Yellow, rules.Yellow},
+		{rules.BSI, rules.Yellow, rules.Yellow},
+		{rules.CNSA2, rules.Red, rules.Red},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.profile), func(t *testing.T) {
+			fs := runChecker(t, files, "home/alice", standardRun(), tt.profile)
+			if k := one(t, fs, "user key", "ecdsa-sha2-nistp256"); k.Rating != tt.p256 || k.Path != "/home/alice/keys/github.pub" {
+				t.Errorf("Host block key: %+v", k)
+			}
+			// One RSA key: work/rsa.pub from the included file; keys/%h.pub is skipped.
+			if k := one(t, fs, "user key", "ssh-rsa"); k.Rating != rules.Red || k.KeySize != 1024 || k.Path != "/home/alice/work/rsa.pub" {
+				t.Errorf("included key: %+v", k)
+			}
+			var paths []string
+			for _, k := range find(fs, "user key", "ssh-ed25519") {
+				if k.Rating != tt.ed25 {
+					t.Errorf("ed25519: %+v", k)
+				}
+				paths = append(paths, k.Path)
+			}
+			slices.Sort(paths)
+			if want := []string{"/home/alice/.ssh/id_ed25519.pub", "/home/alice/work/ed.pub"}; !slices.Equal(paths, want) {
+				t.Errorf("ed25519 paths %v, want %v", paths, want)
+			}
+			// Host keys from the shared `sshd -T` fake are missing here; only user files matter.
+			if slices.ContainsFunc(fs, func(f checks.Finding) bool {
+				return f.Outcome == checks.Skipped && strings.HasPrefix(f.Path, "/home/")
+			}) {
+				t.Errorf("unexpected skipped finding (private key opened?):\n%s", dump(fs))
+			}
+		})
+	}
+}
+
+func TestUnreadableIdentityFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read files with mode 0000")
+	}
+	files := baseFS(map[string]string{
+		"home/alice/.ssh/config": "Host x\n  IdentityFile ~/keys/x\n",
+		"home/alice/keys/x.pub":  "\x00",
+	})
+	fs := runChecker(t, files, "home/alice", standardRun(), rules.NIST)
+	if !hasOutcome(fs, checks.Skipped, "/home/alice/keys/x.pub") || len(find(fs, "permission denied", "")) != 1 {
+		t.Errorf("want skipped permission denied:\n%s", dump(fs))
+	}
+}

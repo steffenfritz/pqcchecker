@@ -100,7 +100,7 @@ func TestScanConfig(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, probs := scanConfig(os.DirFS(tree(t, tt.files)), []configFile{{"etc/ssh/sshd_config", "etc/ssh"}}, tt.client)
+			got, _, probs := scanConfig(os.DirFS(tree(t, tt.files)), []configFile{{"etc/ssh/sshd_config", "etc/ssh"}}, tt.client)
 			if fmt.Sprint(got) != fmt.Sprint(tt.want) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
@@ -124,7 +124,7 @@ func TestScanConfigUnreadableInclude(t *testing.T) {
 		"etc/ssh/secret.conf":          "\x00",
 		"etc/ssh/sshd_config.d/x.conf": "",
 	})
-	_, probs := scanConfig(os.DirFS(dir), []configFile{{"etc/ssh/sshd_config", "etc/ssh"}}, false)
+	_, _, probs := scanConfig(os.DirFS(dir), []configFile{{"etc/ssh/sshd_config", "etc/ssh"}}, false)
 	if len(probs) != 1 || probs[0].path != "etc/ssh/secret.conf" || !errors.Is(probs[0].err, os.ErrPermission) {
 		t.Errorf("got %v", probs)
 	}
