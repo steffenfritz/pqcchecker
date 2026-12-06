@@ -70,3 +70,20 @@ func TestUnreadableConfig(t *testing.T) {
 		t.Errorf("got %+v", fs)
 	}
 }
+
+func TestRegistry(t *testing.T) {
+	db, err := rules.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reg checks.Registry
+	env := sysenv.Env{FS: os.DirFS(tree(t, map[string]string{"usr/sbin/smtpd": "", "etc/mail/smtpd.conf": "listen on em0\n"}))}
+	if err := reg.Register(New(env)); err != nil {
+		t.Fatal(err)
+	}
+	for _, goos := range []string{"linux", "freebsd", "openbsd", "darwin"} {
+		if fs := reg.Run(context.Background(), db, rules.NIST, goos); len(fs) == 0 || fs[0].Checker != "opensmtpd" {
+			t.Errorf("%s: got %v", goos, fs)
+		}
+	}
+}

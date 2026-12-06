@@ -14,7 +14,7 @@
 - [x] 2.3 Endpoints and TLS mode (D3, D4). Verify with tests for every scenario of "OpenSMTPD endpoints" and "OpenSMTPD TLS mode" under all three profiles.
 - [x] 2.4 Protocols, cipher suites, groups and summary per endpoint (D5, D6). Verify with tests for every scenario of "OpenSMTPD protocols and cipher suites" and "OpenSMTPD TLS groups".
 - [x] 2.5 Certificates (D8). Verify with fixture trees: RSA and ECDSA certificates, a key file with mode `0000` that must not be opened, two `pki` for SNI, an unreadable certificate, an undefined `pki`.
-- [ ] 2.6 Register the checker (`Name() == "opensmtpd"`, all four OS) in `cmd/pqcchecker`. Verify with a registry test.
+- [x] 2.6 Register the checker (`Name() == "opensmtpd"`, all four OS) in `cmd/pqcchecker`. Verify with a registry test.
 
 ## 3. Checks and documentation
 

@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"github.com/steffenfritz/pqcchecker/internal/checks"
+	"github.com/steffenfritz/pqcchecker/internal/checks/opensmtpd"
 	"github.com/steffenfritz/pqcchecker/internal/checks/openssh"
 	"github.com/steffenfritz/pqcchecker/internal/checks/postfix"
 	"github.com/steffenfritz/pqcchecker/internal/sysenv"
@@ -17,7 +18,7 @@ var version = "dev"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, deps{
-		checkers:   []checks.Checker{openssh.New(sysenv.System()), postfix.New(sysenv.System())},
+		checkers:   []checks.Checker{openssh.New(sysenv.System()), postfix.New(sysenv.System()), opensmtpd.New(sysenv.System())},
 		isTerminal: stdoutIsTerminal,
 		getenv:     os.Getenv,
 		goos:       runtime.GOOS,
