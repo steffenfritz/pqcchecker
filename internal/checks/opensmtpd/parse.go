@@ -507,11 +507,11 @@ func (l *lexer) quoted(q byte) (string, error) {
 			continue
 		case c == '\\' && l.i < len(l.src):
 			next := l.src[l.i]
-			switch {
-			case next == q || next == ' ' || next == '\t':
+			switch next {
+			case q, ' ', '\t':
 				c = next
 				l.i++
-			case next == '\n':
+			case '\n':
 				l.i++
 				l.line++
 				continue
