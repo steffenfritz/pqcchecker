@@ -17,7 +17,7 @@ Early development, no release yet.
   - Postfix (`postfix`): per endpoint (SMTP server, SMTP client, `master.cf` services with TLS overrides) the TLS security level, protocol versions, cipher suites, TLS groups, server certificates and whether a post-quantum key exchange is offered. Values come from `postconf`; Postfix is never started.
 - **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
 - **Output:** a text report on the terminal.
-- **Rule database:** version `2026.12.2`. Every rating is derived from the sources listed under [Profiles](#profiles).
+- **Rule database:** version `2026.12.3`. Every rating is derived from the sources listed under [Profiles](#profiles).
 
 Planned: more checkers (Dovecot, OpenSMTPD, TLS libraries, web servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 
@@ -68,7 +68,7 @@ Without root, the server check is reported as skipped; this does not change the 
 Shortened output on a macOS client with the OpenSSH defaults:
 
 ```
-pqcchecker dev, rules 2026.12.2, profile nist, darwin
+pqcchecker dev, rules 2026.12.3, profile nist, darwin
 
 ssh
 +--------+-----------+-------------------------------+-------------------------------------------+------+

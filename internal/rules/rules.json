@@ -1,8 +1,8 @@
 {
   "meta": {
     "schema_version": 1,
-    "rules_version": "2026.12.2",
-    "published": "2026-12-05",
+    "rules_version": "2026.12.3",
+    "published": "2026-12-06",
     "sources": {
       "ir8547": "NIST IR 8547 (Final), Transition to Post-Quantum Cryptography Standards, October 2026, https://doi.org/10.6028/NIST.IR.8547",
       "sp800-131a": "NIST SP 800-131A Rev. 2, Transitioning the Use of Cryptographic Algorithms and Key Lengths, March 2019, https://doi.org/10.6028/NIST.SP.800-131Ar2",
@@ -1500,6 +1500,25 @@
         {
           "from_version": "4.3.0",
           "setting": "Groups",
+          "value": [
+            "X25519MLKEM768",
+            "x25519",
+            "secp256r1",
+            "secp384r1"
+          ]
+        },
+        {
+          "from_version": "3.0.0",
+          "setting": "LibtlsGroups",
+          "value": [
+            "x25519",
+            "secp256r1",
+            "secp384r1"
+          ]
+        },
+        {
+          "from_version": "4.4.0",
+          "setting": "LibtlsGroups",
           "value": [
             "X25519MLKEM768",
             "x25519",

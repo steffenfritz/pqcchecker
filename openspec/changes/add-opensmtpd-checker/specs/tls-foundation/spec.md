@@ -8,7 +8,7 @@ The foundation SHALL rate the libtls default groups of the detected LibreSSL ver
 #### Scenario: LibreSSL with libtls defaults
 - **GIVEN** LibreSSL 4.4.0
 - **WHEN** the libtls default groups are rated
-- **THEN** the findings list `X25519MLKEM768`, `X25519`, `secp256r1` and `secp384r1` in that order with configured state `no`
+- **THEN** the findings list `X25519MLKEM768`, `x25519`, `secp256r1` and `secp384r1` in that order with configured state `no`
 
 #### Scenario: libtls on OpenSSL
 - **GIVEN** OpenSSL as the detected library

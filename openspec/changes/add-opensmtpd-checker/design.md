@@ -52,7 +52,11 @@ A line the checker cannot interpret (e.g. a `listen on` with an unknown option) 
 OpenSMTPD never sets groups, so the libtls default applies. In LibreSSL it is `TLS_ECDHE_CURVES`, which is not the libssl default list the rule database holds today (D7 of `add-tls-foundation`). `tlsconf` gets `Rater.LibtlsGroups(w)`: it rates the `LibtlsGroups` default of the detected `libressl` version with configured state `no`. For OpenSSL (libtls on OpenSSL, i.e. libretls) or an unknown version it reports one `info` finding "libtls default groups unknown" and the summary says the key exchange list is unknown.
 
 ### D7: Rule data `LibtlsGroups`
-`software` entry `libressl` gets defaults `LibtlsGroups`: from `4.4.0` `X25519MLKEM768, X25519, secp256r1, secp384r1` (Q-T1, Q-L6); for older versions the value before that change, taken from the `tls_internal.h` history in task 1.1 with a verbatim quote. `P-256`/`P-384` are stored under the canonical names `secp256r1`/`secp384r1`. `rules_version` `2026.12.3`.
+`software` entry `libressl` gets defaults `LibtlsGroups`, spelled like the existing `Groups` entries (`P-256`/`P-384` as `secp256r1`/`secp384r1`):
+- from `4.4.0`: `X25519MLKEM768, x25519, secp256r1, secp384r1` (Q-T1, Q-T3, Q-L6). The change landed on 2026-06-06 while the tree was LibreSSL 4.3.0 (Q-T4); 4.4.0 is the first release with it, as its ChangeLog says.
+- from `3.0.0`: `x25519, secp256r1, secp384r1` (Q-T2). The value is unchanged since `tls_config_set_ecdhecurves` was added in 2017 (LibreSSL 2.6.0 development); `3.0.0` is the same conservative lower bound as for the libssl `Groups` entry.
+
+`rules_version` `2026.12.3`.
 
 ### D8: Certificates
 Every `pki` named by a TLS listener or relay contributes its `cert` file to that endpoint through `Rater.Certificates`. `key` files are recorded by the parser only to make sure they are never opened. A `pki` referenced but not defined → `info` finding. `ca` files are not rated.
@@ -66,7 +70,10 @@ Every `pki` named by a TLS listener or relay contributes its `cert` file to that
 ## Audit
 
 Sources read on 2026-12-06. Quotes are verbatim.
-- Q-T1 (`lib/libtls/tls_internal.h` 1.88, 2026/09/20): `#define TLS_ECDHE_CURVES	"X25519MLKEM768,X25519,P-256,P-384"`.
+- Q-T1 (`lib/libtls/tls_internal.h` 1.87, 2026/06/06, commit `03010b9869`, "add X25519MLKEM768 to the start of the default ECDHE curves list"; unchanged in 1.88): `#define TLS_ECDHE_CURVES	"X25519MLKEM768,X25519,P-256,P-384"`.
+- Q-T2 (`lib/libtls/tls_internal.h` 1.64, 2017/08/10, commit `4896de1e4b`, "Add a tls_config_set_ecdhecurves() function to libtls"; same line in 1.86, 2024/12/10): `#define TLS_ECDHE_CURVES	"X25519,P-256,P-384"`.
+- Q-T3 (`lib/libtls/tls_config.c` 1.75, 2026/09/19): in `tls_config_new_internal()` under `/* Default configuration. */`: `if (tls_config_set_ecdhecurves(config, "default") != 0)`; in `tls_config_set_ecdhecurves()`: `if (curves == NULL || strcasecmp(curves, "default") == 0) curves = TLS_ECDHE_CURVES;`.
+- Q-T4 (`lib/libcrypto/opensslv.h`): 1.82 (2026/04/08) `#define LIBRESSL_VERSION_TEXT   "LibreSSL 4.3.0"`, the version in the tree when Q-T1 landed; 1.83 (2026/09/21) `"LibreSSL 4.4.0"`; 1.40 (2017/04/06) `"LibreSSL 2.6.0"`, the version when Q-T2 landed.
 - Q-L6 (LibreSSL portable ChangeLog, quoted in `add-tls-foundation`): "Use X25519MLKEM768 as the preferred group for TLSv1.3 connections in libtls." (4.4.0).
 - Q-S1 (`smtpd.conf(5)`): `smtp ciphers control` "The default is 'HIGH:!aNULL:!MD5'."
 - Q-S2 (`usr.sbin/smtpd/smtpd.c` 1.367): under `SMTPD_OPT_NOACTION`: `load_pki_tree(); load_pki_keys(); fprintf(stderr, "configuration OK\n");`.
