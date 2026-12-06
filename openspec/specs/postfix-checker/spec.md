@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-postfix-checker. Update Purpose after archive.
+Inspects the local Postfix configuration through `postconf` and reports, per SMTP endpoint, the TLS security level, protocol versions, cipher suites, key exchange groups and server certificates, with the post-quantum readiness of each.
 
 ## Requirements
 
