@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-opensmtpd-checker. Update Purpose after archive.
+Inspects the local OpenSMTPD configuration by parsing `smtpd.conf` without running `smtpd`, and reports per listener and relay the TLS mode, protocol versions, cipher suites, the libtls default groups and certificates, with the post-quantum readiness of each.
 
 ## Requirements
 
