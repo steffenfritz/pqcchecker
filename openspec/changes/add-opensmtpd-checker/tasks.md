@@ -18,7 +18,9 @@
 
 ## 3. Checks and documentation
 
-- [ ] 3.1 Run `gofmt -l .`, `go vet ./...`, `go test ./...`, the eight cross-builds (linux, freebsd, openbsd, darwin × amd64, arm64) and `golangci-lint` if available. Verify that all pass.
+- [x] 3.1 Run `gofmt -l .`, `go vet ./...`, `go test ./...`, the eight cross-builds (linux, freebsd, openbsd, darwin × amd64, arm64) and `golangci-lint` if available. Verify that all pass.
+  `golangci-lint` is not installed locally; CI runs it.
 - [ ] 3.2 Run `pqcchecker --only opensmtpd` on a host with OpenSMTPD (OpenBSD preferred; the development machine has none). Verify that the default configuration shows `listen on lo0` as local only and `action "outbound"` with libtls groups.
-- [ ] 3.3 Update README (status, checker list) and DESIGN.md ("Checks" item 4, checker names). Run `openspec validate add-opensmtpd-checker --strict`. Verify that it passes.
+  Open: needs a host with OpenSMTPD. Locally (macOS) the run reports `not_found` "OpenSMTPD (smtpd) not found" as expected.
+- [x] 3.3 Update README (status, checker list) and DESIGN.md ("Checks" item 4, checker names). Run `openspec validate add-opensmtpd-checker --strict`. Verify that it passes.
 - [ ] 3.4 Run `/ponytail-review` on the diff and fix its findings.
