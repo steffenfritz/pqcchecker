@@ -189,3 +189,45 @@ func TestSummary(t *testing.T) {
 		}
 	})
 }
+
+// Spec "libtls default groups".
+func TestLibtlsGroups(t *testing.T) {
+	tests := []struct {
+		name    string
+		answers map[string]fakeResult
+		profile rules.Profile
+		want    []string // algorithm:rating; nil = unknown
+	}{
+		{"LibreSSL 4.4", libressl(t, prog, "4.4.0"), rules.NIST,
+			[]string{"X25519MLKEM768:green", "x25519:yellow", "secp256r1:yellow", "secp384r1:yellow"}},
+		{"LibreSSL 4.4 under cnsa2", libressl(t, prog, "4.4.0"), rules.CNSA2,
+			[]string{"X25519MLKEM768:yellow", "x25519:red", "secp256r1:red", "secp384r1:yellow"}},
+		{"LibreSSL 4.3", libressl(t, prog, "4.3.0"), rules.NIST,
+			[]string{"x25519:yellow", "secp256r1:yellow", "secp384r1:yellow"}},
+		{"OpenSSL", openssl41(t, prog), rules.NIST, nil},
+		{"LibreSSL too old", libressl(t, prog, "2.9.0"), rules.NIST, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, _ := rater(t, tt.answers, tt.profile)
+			fs, groups := r.LibtlsGroups(where)
+			if tt.want == nil {
+				if len(fs) != 1 || fs[0].Rating != rules.Info || !strings.Contains(fs[0].Reason, "libtls default groups unknown") || groups != nil {
+					t.Errorf("want one unknown finding, got %+v, groups %v", fs, groups)
+				}
+				return
+			}
+			if got := summarize(fs); !slices.Equal(got, tt.want) {
+				t.Errorf("got %v\nwant %v", got, tt.want)
+			}
+			for _, f := range fs {
+				if f.Configured != checks.No || f.Effective != checks.Yes {
+					t.Errorf("finding %+v", f)
+				}
+			}
+			if len(groups) != len(tt.want) {
+				t.Errorf("groups %v", groups)
+			}
+		})
+	}
+}

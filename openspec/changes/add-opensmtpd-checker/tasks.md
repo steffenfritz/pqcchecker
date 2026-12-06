@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add `LibtlsGroups` defaults to `libressl` (D7) with verbatim quotes in the design's audit section, including the pre-4.4 value from the `tls_internal.h` history; `rules_version` `2026.12.3`. Verify with lookups for 4.4.0, an older version and a version before every `from_version`.
   Values and quotes from the `tls_internal.h` history via the GitHub mirror (Q-T1 … Q-T4); lower bound `3.0.0` as for libssl `Groups`.
-- [ ] 1.2 `tlsconf.Rater.LibtlsGroups` (D6, spec delta `tls-foundation`). Verify with table-driven tests for LibreSSL 4.4, an older LibreSSL and OpenSSL.
+- [x] 1.2 `tlsconf.Rater.LibtlsGroups` (D6, spec delta `tls-foundation`). Verify with table-driven tests for LibreSSL 4.4, an older LibreSSL and OpenSSL.
 
 ## 2. Checker
 
