@@ -29,6 +29,10 @@ func sample(rulesVersion string) Report {
 			{Checker: "ssh", Component: rules.Kex, Algorithm: "ecdh-sha2-nistp256", Rating: rules.Yellow, Outcome: checks.OK, Reason: "server KexAlgorithms", Hint: hint},
 			{Checker: "ssh", Component: rules.MAC, Rating: rules.Info, Outcome: checks.OK, Reason: "server MACs: built-in default"},
 			{Checker: "tls", Rating: rules.Info, Outcome: checks.NotFound, Reason: "no TLS server found", Hint: "Ignore if no TLS server is expected."},
+			{Checker: "tls", Component: rules.Key, Algorithm: "rsaEncryption", KeySize: 2048, Path: "/etc/ssl/mail.fullchain.pem#2",
+				Rating: rules.Yellow, Outcome: checks.OK, Reason: "OpenSMTPD listen on 192.0.2.1 port 25 (STARTTLS offered)", Hint: "Use at least 3072-bit keys."},
+			{Checker: "tls", Path: "/usr/local/etc/mail/a-very-long-directory-name-without-any-spaces-at-all/smtpd.conf",
+				Rating: rules.Info, Outcome: checks.Skipped, Reason: "permission denied"},
 		},
 	}
 }
@@ -74,7 +78,7 @@ func TestWriteGolden(t *testing.T) {
 var escapes = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 // checkTables asserts that all lines of a table have the same length once
-// colors are stripped, and that each footnote appears once.
+// colors are stripped, and that each footnote appears once per table.
 func checkTables(t *testing.T, out string) {
 	t.Helper()
 	width := 0
@@ -93,7 +97,9 @@ func checkTables(t *testing.T, out string) {
 			}
 			seen[line] = true
 		default:
-			width = 0 // a new table starts after a non-table line
+			// A new table starts after a non-table line; footnotes are
+			// numbered per checker.
+			width, seen = 0, map[string]bool{}
 		}
 	}
 }
@@ -114,5 +120,34 @@ func TestColorSameLayout(t *testing.T) {
 func TestLabelEmptyRating(t *testing.T) {
 	if got := label(checks.Finding{}); got != "INFO" {
 		t.Errorf("label of empty finding = %q, want INFO", got)
+	}
+}
+
+// Spec "Wrapped WHERE cells".
+func TestWrap(t *testing.T) {
+	long := strings.Repeat("x", 25)
+	tests := []struct {
+		in   string
+		n    int
+		want []string
+	}{
+		{"", 60, []string{""}},
+		{"short reason", 60, []string{"short reason"}},
+		{"aaaa bbbb cccc", 10, []string{"aaaa bbbb", "cccc"}},
+		{"aaaa bbbb cccc", 9, []string{"aaaa bbbb", "cccc"}},
+		{"aaaa bbbb cccc", 8, []string{"aaaa", "bbbb", "cccc"}},
+		{long, 10, []string{long[:10], long[10:20], long[20:]}},
+		{"ab " + long[:12] + " cd", 10, []string{"ab", long[:10], long[10:12] + " cd"}},
+	}
+	for _, tt := range tests {
+		got := wrap(tt.in, tt.n)
+		if strings.Join(got, "|") != strings.Join(tt.want, "|") {
+			t.Errorf("wrap(%q, %d) = %q, want %q", tt.in, tt.n, got, tt.want)
+		}
+		for _, line := range got {
+			if len(line) > tt.n {
+				t.Errorf("wrap(%q, %d): line %q longer than %d", tt.in, tt.n, line, tt.n)
+			}
+		}
 	}
 }

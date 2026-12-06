@@ -19,11 +19,18 @@ ssh
 [2] Put mlkem768x25519-sha256 first in KexAlgorithms.
 
 tls
-+-----------+-----------+-----------+---------------------+------+
-| RATING    | COMPONENT | ALGORITHM | WHERE               | HINT |
-+-----------+-----------+-----------+---------------------+------+
-| NOT FOUND |           |           | no TLS server found | [1]  |
-+-----------+-----------+-----------+---------------------+------+
-[1] Ignore if no TLS server is expected.
++-----------+-----------+------------------------+--------------------------------------------------------------+------+
+| RATING    | COMPONENT | ALGORITHM              | WHERE                                                        | HINT |
++-----------+-----------+------------------------+--------------------------------------------------------------+------+
+| YELLOW    | key       | rsaEncryption 2048 bit | /etc/ssl/mail.fullchain.pem#2 OpenSMTPD listen on 192.0.2.1  | [1]  |
+|           |           |                        | port 25 (STARTTLS offered)                                   |      |
++-----------+-----------+------------------------+--------------------------------------------------------------+------+
+| SKIPPED   |           |                        | /usr/local/etc/mail/a-very-long-directory-name-without-any-s |      |
+|           |           |                        | paces-at-all/smtpd.conf permission denied                    |      |
++-----------+-----------+------------------------+--------------------------------------------------------------+------+
+| NOT FOUND |           |                        | no TLS server found                                          | [2]  |
++-----------+-----------+------------------------+--------------------------------------------------------------+------+
+[1] Use at least 3072-bit keys.
+[2] Ignore if no TLS server is expected.
 
-summary: 2 green, 2 yellow, 1 red, 1 info, 1 skipped, 1 not found, 0 failed
+summary: 2 green, 3 yellow, 1 red, 1 info, 2 skipped, 1 not found, 0 failed
