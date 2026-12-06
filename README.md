@@ -17,7 +17,7 @@ Early development, no release yet.
   - Postfix (`postfix`): per endpoint (SMTP server, SMTP client, `master.cf` services with TLS overrides) the TLS security level, protocol versions, cipher suites, TLS groups, server certificates and whether a post-quantum key exchange is offered. Values come from `postconf`; Postfix is never started.
   - OpenSMTPD (`opensmtpd`): per listener (`listen on`) and relay (`action … relay`) the TLS mode (STARTTLS offered or required, implicit TLS, opportunistic or none), protocol versions, cipher suites, the libtls default TLS groups, certificates and whether a post-quantum key exchange is offered. `smtpd.conf` is parsed directly; `smtpd` is never run, because its config test loads the private keys. Endpoints without TLS are red, loopback-only ones info.
 - **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
-- **Output:** a text report on the terminal.
+- **Output:** a text report on the terminal. On a terminal, long `WHERE` cells wrap after 60 characters and long algorithm names split before `@`; piped output keeps one line per finding for `grep`.
 - **Rule database:** version `2026.12.3`. Every rating is derived from the sources listed under [Profiles](#profiles).
 
 Planned: more checkers (Dovecot, TLS libraries, web servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.

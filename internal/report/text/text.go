@@ -24,6 +24,7 @@ type Report struct {
 type Options struct {
 	Color   bool // ANSI colors for ratings
 	Verbose bool // also list green findings
+	Wrap    bool // wrap long WHERE and ALGORITHM cells; only for a terminal, so grep sees whole lines
 }
 
 var colors = map[string]string{
@@ -94,11 +95,29 @@ func writeTable(b *strings.Builder, fs []checks.Finding, o Options) {
 		rows = append(rows, []string{label(f), string(f.Component), algorithm(f), where(f), ref})
 	}
 
+	// cells[i][j] holds the lines of cell j in row i.
+	cells := make([][][]string, len(rows))
+	for i, row := range rows {
+		cells[i] = make([][]string, len(row))
+		for j, cell := range row {
+			switch {
+			case o.Wrap && j == whereColumn:
+				cells[i][j] = wrap(cell, whereWidth)
+			case o.Wrap && j == algorithmColumn:
+				cells[i][j] = splitAlgorithm(cell, algorithmWidth)
+			default:
+				cells[i][j] = []string{cell}
+			}
+		}
+	}
+
 	// shortcut: widths count bytes, so non-ASCII cells misalign; use utf8.RuneCountInString if such paths appear.
 	widths := make([]int, len(rows[0]))
-	for _, row := range rows {
-		for i, cell := range row {
-			widths[i] = max(widths[i], len(cell))
+	for _, row := range cells {
+		for j, lines := range row {
+			for _, line := range lines {
+				widths[j] = max(widths[j], len(line))
+			}
 		}
 	}
 	sep := "+"
@@ -112,15 +131,25 @@ func writeTable(b *strings.Builder, fs []checks.Finding, o Options) {
 		if i > 1 && rows[i-1][0] != row[0] {
 			b.WriteString(sep)
 		}
-		b.WriteString("|")
-		for j, cell := range row {
-			padded := fmt.Sprintf("%-*s", widths[j], cell)
-			if c, ok := colors[cell]; ok && j == 0 && i > 0 && o.Color {
-				padded = c + padded + reset
-			}
-			fmt.Fprintf(b, " %s |", padded)
+		height := 1
+		for _, lines := range cells[i] {
+			height = max(height, len(lines))
 		}
-		b.WriteString("\n")
+		for k := range height {
+			b.WriteString("|")
+			for j, lines := range cells[i] {
+				cell := ""
+				if k < len(lines) {
+					cell = lines[k]
+				}
+				padded := fmt.Sprintf("%-*s", widths[j], cell)
+				if c, ok := colors[cell]; ok && j == 0 && i > 0 && o.Color {
+					padded = c + padded + reset
+				}
+				fmt.Fprintf(b, " %s |", padded)
+			}
+			b.WriteString("\n")
+		}
 		if i == 0 {
 			b.WriteString(sep)
 		}
@@ -129,6 +158,51 @@ func writeTable(b *strings.Builder, fs []checks.Finding, o Options) {
 	for i, h := range hints {
 		fmt.Fprintf(b, "[%d] %s\n", i+1, h)
 	}
+}
+
+// Wrap points that keep tables narrower than a terminal. WHERE wraps at
+// spaces; ALGORITHM only before "@", so names stay recognisable.
+const (
+	algorithmColumn = 2
+	algorithmWidth  = 32
+	whereColumn     = 3
+	whereWidth      = 60
+)
+
+// splitAlgorithm breaks an algorithm cell longer than n before its last
+// "@": "sk-ecdsa-sha2-nistp256-cert-v01" and "@openssh.com".
+func splitAlgorithm(s string, n int) []string {
+	if i := strings.LastIndex(s, "@"); len(s) > n && i > 0 {
+		return []string{s[:i], s[i:]}
+	}
+	return []string{s}
+}
+
+// wrap splits s into lines of at most n bytes, breaking at spaces. A word
+// longer than n, such as a long path, is cut.
+func wrap(s string, n int) []string {
+	var lines []string
+	line := ""
+	for _, w := range strings.Fields(s) {
+		for len(w) > n {
+			if line != "" {
+				lines, line = append(lines, line), ""
+			}
+			lines, w = append(lines, w[:n]), w[n:]
+		}
+		switch {
+		case line == "":
+			line = w
+		case len(line)+1+len(w) <= n:
+			line += " " + w
+		default:
+			lines, line = append(lines, line), w
+		}
+	}
+	if line != "" || len(lines) == 0 {
+		lines = append(lines, line)
+	}
+	return lines
 }
 
 func label(f checks.Finding) string {
