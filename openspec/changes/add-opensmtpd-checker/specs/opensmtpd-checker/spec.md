@@ -57,12 +57,12 @@ The checker SHALL derive each endpoint's TLS mode: for listeners `tls` (STARTTLS
 - **THEN** it reports one `info` finding that smtpd refuses this configuration and no TLS ratings for the listener
 
 ### Requirement: OpenSMTPD protocols and cipher suites
-For each TLS endpoint the checker SHALL rate the protocol versions from its `protocols` value or the libtls default, the TLS 1.2 cipher suites from its `ciphers` value, else the global `smtp ciphers`, else `HIGH:!aNULL:!MD5`, and the library's default TLS 1.3 cipher suites.
+For each TLS endpoint the checker SHALL rate the protocol versions from its `protocols` value or the libtls default, the TLS 1.2 cipher suites from its `ciphers` value, else the global `smtp ciphers`, else the libtls default `secure`, and the library's default TLS 1.3 cipher suites.
 
 #### Scenario: Defaults with LibreSSL
 - **GIVEN** `listen on em0 tls pki mx` with no `protocols`, `ciphers` or `smtp ciphers`
 - **WHEN** the checker runs with LibreSSL
-- **THEN** it reports `TLSv1.2` and `TLSv1.3` and the TLS 1.2 suites of `HIGH:!aNULL:!MD5`
+- **THEN** it reports `TLSv1.2` and `TLSv1.3` and the TLS 1.2 suites of the libtls default `TLSv1.2+AEAD+ECDHE`, without DHE suites
 
 #### Scenario: Global cipher setting
 - **GIVEN** `smtp ciphers "ECDHE+AESGCM"` and a relay without `ciphers`

@@ -8,7 +8,8 @@
 
 ## 2. Checker
 
-- [ ] 2.1 `smtpd.conf` lexer and parser (D1): comments, continuation, quotes, macros, `include`, the four interpreted directives. First check in the `parse.y` lexer whether macros expand inside quotes and record the result in the design. Verify with table-driven tests and fixtures under `testdata/`: the OpenBSD default configuration, the `smtpd.conf(5)` examples, undefined macro, include depth and relative include.
+- [x] 2.1 `smtpd.conf` lexer and parser (D1): comments, continuation, quotes, macros, `include`, the four interpreted directives. First check in the `parse.y` lexer whether macros expand inside quotes and record the result in the design. Verify with table-driven tests and fixtures under `testdata/`: the OpenBSD default configuration, the `smtpd.conf(5)` examples, undefined macro, include depth and relative include.
+  Macros are not expanded inside quotes (`parse.y` 1.303 lexer, recorded in the design). The lexer review also showed that `smtp ciphers` has no default in the code, so the libtls default applies (design D5 corrected). Option arguments must be STRINGs as in the grammar, so `pki mx` is rejected like by smtpd (`mx` is a keyword).
 - [ ] 2.2 Locating `smtpd` and the configuration (D2, D9). Verify with fixture trees for OpenBSD, FreeBSD, Debian, Arch and Homebrew, missing `smtpd`, missing and unreadable configuration (skipped when running as root).
 - [ ] 2.3 Endpoints and TLS mode (D3, D4). Verify with tests for every scenario of "OpenSMTPD endpoints" and "OpenSMTPD TLS mode" under all three profiles.
 - [ ] 2.4 Protocols, cipher suites, groups and summary per endpoint (D5, D6). Verify with tests for every scenario of "OpenSMTPD protocols and cipher suites" and "OpenSMTPD TLS groups".
