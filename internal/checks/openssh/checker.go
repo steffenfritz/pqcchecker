@@ -158,7 +158,7 @@ func (r *run) server(in install) {
 		r.add(checks.Finding{Outcome: checks.NotFound, Reason: "OpenSSH server (sshd) not found"})
 		return
 	}
-	conf := r.scan([]configFile{{path.Join(in.serverConf, "sshd_config"), in.serverConf}}, false)
+	conf, _ := r.scan([]configFile{{path.Join(in.serverConf, "sshd_config"), in.serverConf}}, false)
 	out, stderr, err := r.env.Run(r.ctx, "/"+in.sshd, "-T")
 	if err != nil {
 		r.add(checks.Finding{
@@ -188,7 +188,8 @@ func (r *run) client(in install) {
 		files = append(files, configFile{path.Join(dir, "config"), dir})
 	}
 	files = append(files, configFile{path.Join(in.clientConf, "ssh_config"), in.clientConf})
-	conf := r.scan(files, true)
+	conf, ids := r.scan(files, true)
+	r.identityFiles(ids)
 	out, stderr, err := r.env.Run(r.ctx, "/"+in.ssh, "-G", clientHost)
 	if err != nil {
 		r.add(checks.Finding{Path: "/" + in.ssh, Outcome: checks.Skipped, Reason: "ssh -G: " + sysenv.Describe(err, stderr)})
@@ -198,13 +199,47 @@ func (r *run) client(in install) {
 	r.summary("client", r.effective("client", parseKV(out), conf), true)
 }
 
-// scan reads the configured state and reports unreadable files.
-func (r *run) scan(files []configFile, client bool) map[string]directive {
-	conf, problems := scanConfig(r.env.FS, files, client)
+// scan reads the configured state and the client IdentityFile values, and
+// reports unreadable files.
+func (r *run) scan(files []configFile, client bool) (map[string]directive, []string) {
+	conf, ids, problems := scanConfig(r.env.FS, files, client)
 	for _, p := range problems {
 		r.fileError(p.path, p.err)
 	}
-	return conf
+	return conf, ids
+}
+
+// identityFiles reports the public keys of IdentityFile values outside
+// ~/.ssh, which userKeys covers. Private key files are never opened.
+func (r *run) identityFiles(values []string) {
+	if r.env.Home == "" {
+		return
+	}
+	seen := map[string]bool{}
+	for _, v := range values {
+		v = strings.Trim(v, `"`)
+		for _, pre := range []string{"~/", "%d/"} {
+			if rest, ok := strings.CutPrefix(v, pre); ok {
+				v = "/" + path.Join(r.env.Home, rest)
+			}
+		}
+		// shortcut: other tokens (%h, ${VAR}) and relative paths are skipped; expand them when users ask for it.
+		if !strings.HasPrefix(v, "/") || strings.ContainsAny(v, "%$") {
+			continue
+		}
+		p := strings.TrimPrefix(path.Clean(v), "/")
+		if !strings.HasSuffix(p, ".pub") {
+			p += ".pub"
+		}
+		if seen[p] || path.Dir(p) == path.Join(r.env.Home, ".ssh") {
+			continue
+		}
+		seen[p] = true
+		if _, err := fs.Stat(r.env.FS, p); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		r.keyFile("user key", p, false)
+	}
 }
 
 // effective reports the effective algorithm lists and returns the key

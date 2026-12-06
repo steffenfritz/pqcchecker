@@ -13,7 +13,7 @@ Check your crypto setups for PQC readiness.
 Early development, no release yet.
 
 - **Checkers:**
-  - OpenSSH (`ssh`): server and client algorithms (key exchange, ciphers, MACs, host key and public key signature algorithms), server host keys, the invoking user's public keys and `authorized_keys`.
+  - OpenSSH (`ssh`): server and client algorithms (key exchange, ciphers, MACs, host key and public key signature algorithms), server host keys, the invoking user's public keys (in `~/.ssh` and named by `IdentityFile`) and `authorized_keys`.
   - Postfix (`postfix`): per endpoint (SMTP server, SMTP client, `master.cf` services with TLS overrides) the TLS security level, protocol versions, cipher suites, TLS groups, server certificates and whether a post-quantum key exchange is offered. Values come from `postconf`; Postfix is never started.
 - **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
 - **Output:** a text report on the terminal.
