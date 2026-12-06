@@ -137,7 +137,8 @@ func TestEndpointsAndMode(t *testing.T) {
 		{"local LMTP relay", `action "lmtp" relay host "lmtp://127.0.0.1:24"` + "\n", `OpenSMTPD action "lmtp" (no TLS)`, rules.Info, "local only, no TLS"},
 		{"loopback address listener", "listen on ::1 port 2525\n", "OpenSMTPD listen on ::1 port 2525 (no TLS)", rules.Info, "local only, no TLS"},
 		{"TLS listener without pki", "listen on em0 tls\n", "OpenSMTPD listen on em0 (STARTTLS offered)", rules.Info, "no pki: smtpd refuses this configuration"},
-		{"undefined pki", "listen on em0 smtps pki nothere\n", "OpenSMTPD listen on em0 (implicit TLS)", rules.Info, "pki nothere not defined: smtpd refuses this configuration"},
+		{"undefined relay pki", `action "p" relay pki nothere` + "\n", `OpenSMTPD action "p" (opportunistic STARTTLS)`, rules.Info, "pki nothere not defined: smtpd refuses this configuration"},
+		{"host table with tls", `action "ht" relay host <relays> tls` + "\n", `OpenSMTPD action "ht" (TLS required)`, "", ""},
 		{"tls with notls", `action "x" relay host "smtp+notls://mx" tls` + "\n", `OpenSMTPD action "x" (no TLS)`, rules.Info, "tls with smtp+notls: smtpd refuses this configuration"},
 		{"required relay", `action "s" relay host "smtps://mx.example.org"` + "\n", `OpenSMTPD action "s" (TLS required)`, "", ""},
 		{"relay with tls", `action "t" relay tls no-verify` + "\n", `OpenSMTPD action "t" (TLS required)`, "", ""},
@@ -233,6 +234,17 @@ func TestTLSSettings(t *testing.T) {
 		}
 		if !slices.Contains(algs(fs, rules.Cipher), "DHE-RSA-AES256-GCM-SHA384") {
 			t.Errorf("dhe auto keeps DHE suites:\n%s", dump(fs))
+		}
+	})
+
+	t.Run("only DHE suites on a listener", func(t *testing.T) {
+		answers := libressl(t, "4.4.0")
+		answers[openssl+" ciphers -v DHE-RSA-AES256-GCM-SHA384"] = "DHE-RSA-AES256-GCM-SHA384 TLSv1.2 Kx=DH       Au=RSA  Enc=AESGCM(256) Mac=AEAD\n"
+		fs := of(runWith(t, system(certs+"listen on em0 tls pki mail ciphers \"DHE-RSA-AES256-GCM-SHA384\"\n", nil), answers, rules.NIST), listener)
+		if !slices.ContainsFunc(fs, func(f checks.Finding) bool {
+			return strings.Contains(f.Reason, "selects only DHE suites") && f.Line == 3
+		}) {
+			t.Errorf("no DHE-only finding:\n%s", dump(fs))
 		}
 	})
 

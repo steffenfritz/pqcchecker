@@ -123,8 +123,9 @@ func (c *config) endpoints() []endpoint {
 		e.tls = true
 		switch scheme, host := splitURL(rl.host); {
 		case strings.HasPrefix(rl.host, "<"):
-			if !rl.tls {
-				mode = "TLS mode from the host table unknown"
+			mode = "TLS mode from the host table unknown"
+			if rl.tls {
+				mode = "TLS required"
 			}
 		case scheme == "smtp+notls" || scheme == "lmtp":
 			e.tls, mode, e.local = false, "no TLS", host == "" || loopback(host)
@@ -213,7 +214,11 @@ func (c *config) rate(ctx context.Context, fsys fs.FS, r tlsconf.Rater, e endpoi
 	if e.server && !c.dhe(e) {
 		// libtls disables DHE unless a pki sets dhe auto or legacy; a
 		// client offers DHE suites regardless.
+		all := len(suites)
 		suites = slices.DeleteFunc(suites, func(f checks.Finding) bool { return strings.HasPrefix(f.Algorithm, "DHE-") })
+		if all > 0 && len(suites) == 0 {
+			suites = append(suites, info(cw, "the cipher string selects only DHE suites, which libtls disables without pki … dhe"))
+		}
 	}
 	out = append(out, suites...)
 	out = append(out, r.TLS13Suites(at(pos{}, false), nil)...)

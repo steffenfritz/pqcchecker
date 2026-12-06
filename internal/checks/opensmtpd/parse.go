@@ -37,9 +37,10 @@ type fileProblem struct {
 	err  error
 }
 
+// pki holds what the checker needs of a pki entry. The key file is never
+// recorded, so it cannot be opened by mistake.
 type pki struct {
-	pos
-	cert, key, dhe string // dhe "" = none
+	cert, dhe string // dhe "" = none
 }
 
 type listener struct {
@@ -60,7 +61,7 @@ type relay struct {
 }
 
 type config struct {
-	pkis      map[string]*pki // by lowercased name, as parse.y stores them
+	pkis      map[string]*pki // by lowercased name, as parse.y stores them; references are not lowercased
 	ciphers   string          // `smtp ciphers`; "" = not set
 	ciphersAt pos             // where `smtp ciphers` is set
 	listeners []listener
@@ -166,7 +167,7 @@ func (c *config) pki(st stmt) {
 	name := strings.ToLower(t[1].s)
 	p := c.pkis[name]
 	if p == nil {
-		p = &pki{pos: st.pos}
+		p = &pki{}
 		c.pkis[name] = p
 	}
 	for i := 2; i < len(t); i += 2 {
@@ -174,7 +175,6 @@ func (c *config) pki(st stmt) {
 		case kw(t[i], "cert"):
 			p.cert = v
 		case kw(t[i], "key"):
-			p.key = v
 		case kw(t[i], "dhe"):
 			p.dhe = strings.ToLower(v)
 		default:
@@ -271,9 +271,11 @@ func (c *config) listen(st stmt) {
 		case kw(t, "protocols"):
 			l.protocols, ok = a.value()
 		case kw(t, "pki"):
+			// Looked up as written in the lowercased pki names, as
+			// config_listener does, so "pki MAIL" never matches.
 			var p string
 			p, ok = a.value()
-			l.pkis = append(l.pkis, strings.ToLower(p))
+			l.pkis = append(l.pkis, p)
 		case kw(t, "smtps"), kw(t, "tls-require"):
 			l.mode = t.s
 			a.optional("verify")
@@ -297,6 +299,14 @@ func (c *config) listen(st stmt) {
 			return
 		}
 	}
+	// config_listener resolves pki names while parsing, so a pki defined
+	// further down makes smtpd exit.
+	for _, p := range l.pkis {
+		if c.pkis[p] == nil {
+			c.problem(st, "pki "+p+" not defined before this listener: smtpd refuses this configuration; listener not rated")
+			return
+		}
+	}
 	c.listeners = append(c.listeners, l)
 }
 
@@ -311,8 +321,7 @@ func (c *config) relay(st stmt) {
 		case kw(t, "helo"), kw(t, "ca"), kw(t, "mail-from"), kw(t, "ttl"):
 			_, ok = a.value()
 		case kw(t, "pki"):
-			r.pki, ok = a.value()
-			r.pki = strings.ToLower(r.pki)
+			r.pki, ok = a.value() // looked up as written, as in mta.c
 		case kw(t, "ciphers"):
 			r.ciphers, ok = a.value()
 		case kw(t, "protocols"):

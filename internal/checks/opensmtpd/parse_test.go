@@ -93,15 +93,16 @@ action "tbl" relay host <smarthosts> tls no-verify ciphers "compat" protocols "t
 		{
 			name: "macros",
 			files: map[string]string{conf: `ext = "em0"
-opts = "tls pki MX"
+opts = "tls pki mail"
+pki mail cert "/etc/ssl/mail.crt"
 dom = "example"
 listen on $ext $opts
 listen on mx.$dom port 2525
 action "a" relay host "smtp://$ext"
 `},
-			want: "listen etc/mail/smtpd.conf:4 iface=em0 port= mode=tls pki=[mx] ciphers= protocols=\n" +
-				"listen etc/mail/smtpd.conf:5 iface=mx.$dom port=2525 mode= pki=[] ciphers= protocols=\n" +
-				"relay etc/mail/smtpd.conf:6 name=a host=smtp://$ext tls=false pki= ciphers= protocols=\n",
+			want: "listen etc/mail/smtpd.conf:5 iface=em0 port= mode=tls pki=[mail] ciphers= protocols=\n" +
+				"listen etc/mail/smtpd.conf:6 iface=mx.$dom port=2525 mode= pki=[] ciphers= protocols=\n" +
+				"relay etc/mail/smtpd.conf:7 name=a host=smtp://$ext tls=false pki= ciphers= protocols=\n",
 		},
 		{
 			name:  "macro value starts a joined word",
@@ -116,21 +117,21 @@ action "a" relay host "smtp://$ext"
 		},
 		{
 			name: "comments, continuation and quoted keywords",
-			files: map[string]string{conf: "# comment tls\nlisten on em0 \\\n  tls pki mail # trailing\n" +
+			files: map[string]string{conf: "pki mail cert \"/c\"\n# comment tls\nlisten on em0 \\\n  tls pki mail # trailing\n" +
 				"listen on \"tls\" port 25\nlisten on em1 hostname \"a \\\"b\\\" c\" protocols 'tlsv1.2,tlsv1.3'\n"},
-			want: "listen etc/mail/smtpd.conf:2 iface=em0 port= mode=tls pki=[mail] ciphers= protocols=\n" +
-				"listen etc/mail/smtpd.conf:4 iface=tls port=25 mode= pki=[] ciphers= protocols=\n" +
-				"listen etc/mail/smtpd.conf:5 iface=em1 port= mode= pki=[] ciphers= protocols=tlsv1.2,tlsv1.3\n",
+			want: "listen etc/mail/smtpd.conf:3 iface=em0 port= mode=tls pki=[mail] ciphers= protocols=\n" +
+				"listen etc/mail/smtpd.conf:5 iface=tls port=25 mode= pki=[] ciphers= protocols=\n" +
+				"listen etc/mail/smtpd.conf:6 iface=em1 port= mode= pki=[] ciphers= protocols=tlsv1.2,tlsv1.3\n",
 		},
 		{
 			name: "include",
 			files: map[string]string{
-				conf:                   "tlsopts = \"smtps pki mail\"\ninclude \"/etc/mail/listen.conf\"\nlisten on lo0\n",
+				conf:                   "pki mail cert \"/c\"\ntlsopts = \"smtps pki mail\"\ninclude \"/etc/mail/listen.conf\"\nlisten on lo0\n",
 				"etc/mail/listen.conf": "listen on em0 $tlsopts\n",
 				"etc/mail/unused.conf": "listen on em9\n",
 			},
 			want: "listen etc/mail/listen.conf:1 iface=em0 port= mode=smtps pki=[mail] ciphers= protocols=\n" +
-				"listen etc/mail/smtpd.conf:3 iface=lo0 port= mode= pki=[] ciphers= protocols=\n",
+				"listen etc/mail/smtpd.conf:4 iface=lo0 port= mode= pki=[] ciphers= protocols=\n",
 		},
 		{
 			name:  "relative include",
@@ -154,9 +155,15 @@ action "a" relay host "smtp://$ext"
 		},
 		{
 			name:  "keyword as argument",
-			files: map[string]string{conf: "listen on em0 tls pki mx\nlisten on em1 port smtps smtps pki mail\n"},
-			want: "listen etc/mail/smtpd.conf:2 iface=em1 port=smtps mode=smtps pki=[mail] ciphers= protocols=\n" +
-				"problem etc/mail/smtpd.conf:1 missing or invalid argument for listen option \"pki\"; listener not rated\n",
+			files: map[string]string{conf: "pki mail cert \"/c\"\nlisten on em0 tls pki mx\nlisten on em1 port smtps smtps pki mail\nlisten on em2 tls pki MAIL\n"},
+			want: "listen etc/mail/smtpd.conf:3 iface=em1 port=smtps mode=smtps pki=[mail] ciphers= protocols=\n" +
+				"problem etc/mail/smtpd.conf:2 missing or invalid argument for listen option \"pki\"; listener not rated\n" +
+				"problem etc/mail/smtpd.conf:4 pki MAIL not defined before this listener: smtpd refuses this configuration; listener not rated\n",
+		},
+		{
+			name:  "pki defined after the listener",
+			files: map[string]string{conf: "listen on em0 tls pki late\npki late cert \"/etc/ssl/late.crt\"\n"},
+			want:  "problem etc/mail/smtpd.conf:1 pki late not defined before this listener: smtpd refuses this configuration; listener not rated\n",
 		},
 		{
 			name:  "unterminated quote",
@@ -180,7 +187,7 @@ smtp ciphers "ECDHE+AESGCM"
 pki bad weird "x"
 `})
 	p := c.pkis["mail"]
-	if p == nil || p.cert != "/etc/ssl/mx.crt" || p.key != "/etc/ssl/private/mx.key" || p.dhe != "auto" || p.line != 1 {
+	if p == nil || p.cert != "/etc/ssl/mx.crt" || p.dhe != "auto" {
 		t.Errorf("pki mail: %+v", p)
 	}
 	if c.ciphers != "ECDHE+AESGCM" {

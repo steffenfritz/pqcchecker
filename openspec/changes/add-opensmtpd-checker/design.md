@@ -62,7 +62,7 @@ OpenSMTPD never sets groups, so the libtls default applies. In LibreSSL it is `T
 `rules_version` `2026.12.3`.
 
 ### D8: Certificates
-Every `pki` named by a TLS listener or relay contributes its `cert` file to that endpoint through `Rater.Certificates`. `key` files are recorded by the parser only to make sure they are never opened. A `pki` referenced but not defined → `info` finding. `ca` files are not rated.
+Every `pki` named by a TLS listener or relay contributes its `cert` file to that endpoint through `Rater.Certificates`. The parser does not even record `key` paths, so they cannot be opened. A pki reference is looked up as written among the lowercased pki names, as `smtpd` does (`config_listener` while parsing, `mta.c` `fatalx("client pki \"%s\" not found")` after it): a listener naming a pki that is not defined above it, or a relay naming an undefined pki, gets one `info` finding and is not rated. `ca` files are not rated.
 
 ### D9: Errors
 - No `smtpd` → `not_found` "OpenSMTPD (smtpd) not found".
