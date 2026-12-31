@@ -13,6 +13,10 @@ The embedded rule database SHALL give every elliptic-curve entry or key-size ran
 - **WHEN** `ssh-ed25519` is looked up in context `ssh-key` under profile `nist`
 - **THEN** the hint says that NIST disallows the curve after 2027, and names `ssh-mldsa44-ed25519` and `ecdsa-sha2-nistp384`
 
+#### Scenario: Hardware-backed key hint
+- **WHEN** `sk-ssh-ed25519@openssh.com` is looked up in context `ssh-key` under profile `nist`
+- **THEN** the hint says to keep hardware-backed `sk-` keys until a post-quantum hardware key is available
+
 #### Scenario: Hint under another profile
 - **WHEN** `curve25519-sha256` is looked up in context `ssh-kex` under profile `bsi` or `cnsa2`
 - **THEN** the hint attributes the deprecation to NIST

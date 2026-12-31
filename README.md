@@ -89,7 +89,7 @@ ssh
 [1] NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Put mlkem768x25519-sha256 first in KexAlgorithms (OpenSSH >= 9.9) and remove this method once all peers support it; ecdh-sha2-nistp384 is the interim fallback.
 [2] Prefer hmac-sha2-512-etm@openssh.com.
 [3] Remove hmac-sha1 from MACs.
-[4] NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step.
+[4] NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step. Keep hardware-backed sk- keys until a post-quantum hardware key is available; do not replace them with a key file.
 [5] sntrup761 is a post-quantum hybrid, but neither NIST, BSI nor CNSA 2.0 approves it. Prefer mlkem768x25519-sha256 (OpenSSH >= 9.9).
 [6] ChaCha20-Poly1305 is approved by neither NIST, BSI nor CNSA 2.0. Prefer aes256-gcm@openssh.com.
 

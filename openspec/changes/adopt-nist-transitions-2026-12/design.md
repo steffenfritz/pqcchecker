@@ -70,7 +70,7 @@ The current hints say "plan the migration", which is too weak for a red finding,
   - `tls-group`: the same status sentence, then "Put X25519MLKEM768 first in the TLS groups (OpenSSL >= 3.5, LibreSSL >= 4.3; needs TLS 1.3) and remove this group once all peers support it; secp384r1 is the interim fallback."
 - `ec-small-sig` on `ed25519-p256-sig`, `ed25519-p256-key` and the 256 to 383 range of `ec-key-x509`:
   - `default`: "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Migrate to ML-DSA; use P-384 where that is not possible yet."
-  - `ssh-sig` and `ssh-key`: the same status sentence, then "Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step."
+  - `ssh-sig` and `ssh-key`: the same status sentence, then "Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step. Keep hardware-backed sk- keys until a post-quantum hardware key is available; do not replace them with a key file."
 
 `x509-ec-small` (curves below 256 bits) changes "at least 256 bits (CNSA 2.0: P-384)" to "at least 384 bits (P-384)". OpenSMTPD replaces only the text of `tls-group-add-pq` with its libtls hint (`internal/checks/opensmtpd/checker.go:80`). Its users cannot set groups, so the new `tls-group` text would mislead them. The comparison is by hint text, so it must also cover `ec-small-kex`. The libtls defaults never contain X448, so `x448-kex` needs no replacement. `tls-group-drop-unapproved` was used only by `ecdh-sm2` and is deleted. This is the only code change.
 

@@ -1655,8 +1655,8 @@
     },
     "ec-small-sig": {
       "default": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Migrate to ML-DSA; use P-384 where that is not possible yet.",
-      "ssh-sig": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step.",
-      "ssh-key": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step."
+      "ssh-sig": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step. Keep hardware-backed sk- keys until a post-quantum hardware key is available; do not replace them with a key file.",
+      "ssh-key": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step. Keep hardware-backed sk- keys until a post-quantum hardware key is available; do not replace them with a key file."
     },
     "x448-kex": {
       "default": "NIST disallows elliptic-curve Diffie-Hellman outside SP 800-56A, which does not specify X448. Put X25519MLKEM768 first in the TLS groups (OpenSSL >= 3.5, LibreSSL >= 4.3; needs TLS 1.3) and remove this group once all peers support it; secp384r1 is the interim fallback."

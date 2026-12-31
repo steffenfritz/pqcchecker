@@ -463,6 +463,7 @@ func TestSmallCurveHints(t *testing.T) {
 		{TLSGroup, "curveSM2", 0, []string{"X25519MLKEM768", "secp384r1"}},
 		{SSHSig, "ssh-ed25519", 0, []string{"ssh-mldsa44-ed25519", "ecdsa-sha2-nistp384"}},
 		{SSHKey, "ssh-ed25519", 256, []string{"ssh-mldsa44-ed25519", "ecdsa-sha2-nistp384"}},
+		{SSHKey, "sk-ssh-ed25519@openssh.com", 256, []string{"Keep hardware-backed sk- keys"}},
 		{X509Sig, "id-Ed25519", 0, []string{"ML-DSA", "P-384"}},
 		{X509Key, "id-Ed25519", 256, []string{"ML-DSA", "P-384"}},
 		{X509Key, "id-ecPublicKey", 256, []string{"ML-DSA", "P-384"}},
