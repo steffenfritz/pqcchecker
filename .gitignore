@@ -43,3 +43,6 @@ CLAUDE.local.md
 # Built binary (go build in the repo root or in cmd/pqcchecker)
 /pqcchecker
 /cmd/pqcchecker/pqcchecker
+
+# Local working files (downloads, source documents)
+/temp/

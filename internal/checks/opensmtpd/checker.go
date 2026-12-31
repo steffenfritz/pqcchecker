@@ -77,10 +77,11 @@ func (c *Checker) Run(ctx context.Context, db *rules.DB, p rules.Profile) []chec
 	}
 	// The generic advice is to change the group setting, which OpenSMTPD
 	// does not have; only a newer libtls helps.
-	generic, libtls := db.Hint("tls-group-add-pq", rules.TLSGroup), db.Hint("libtls-group-add-pq", rules.TLSGroup)
+	libtls := db.Hint("libtls-group-add-pq", rules.TLSGroup)
+	generic := []string{db.Hint("tls-group-add-pq", rules.TLSGroup), db.Hint("ec-small-kex", rules.TLSGroup)}
 	for _, e := range eps {
 		for _, f := range cfg.rate(ctx, c.env.FS, r, e) {
-			if f.Hint == generic {
+			if slices.Contains(generic, f.Hint) {
 				f.Hint = libtls
 			}
 			out = append(out, f)

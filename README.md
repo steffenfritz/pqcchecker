@@ -18,7 +18,7 @@ Early development, no release yet.
   - OpenSMTPD (`opensmtpd`): per listener (`listen on`) and relay (`action … relay`) the TLS mode (STARTTLS offered or required, implicit TLS, opportunistic or none), protocol versions, cipher suites, the libtls default TLS groups, certificates and whether a post-quantum key exchange is offered. `smtpd.conf` is parsed directly; `smtpd` is never run, because its config test loads the private keys. Endpoints without TLS are red, loopback-only ones info.
 - **Platforms:** Linux, FreeBSD, OpenBSD and macOS, each on amd64 and arm64.
 - **Output:** a text report on the terminal. On a terminal, long `WHERE` cells wrap after 60 characters and long algorithm names split before `@`; piped output keeps one line per finding for `grep`.
-- **Rule database:** version `2026.12.3`. Every rating is derived from the sources listed under [Profiles](#profiles).
+- **Rule database:** version `2026.12.4`. Every rating is derived from the sources listed under [Profiles](#profiles).
 
 Planned: more checkers (Dovecot, TLS libraries, web servers, GnuPG, `known_hosts`, …), machine-readable output (`--format json|tsv`) and signed external rule files (`--rules`). See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 
@@ -70,30 +70,30 @@ Without root, the server check is reported as skipped; this does not change the 
 Shortened output on a macOS client with the OpenSSH defaults:
 
 ```
-pqcchecker dev, rules 2026.12.3, profile nist, darwin
+pqcchecker dev, rules 2026.12.4, profile nist, darwin
 
 ssh
 +--------+-----------+-------------------------------+-------------------------------------------+------+
 | RATING | COMPONENT | ALGORITHM                     | WHERE                                     | HINT |
 +--------+-----------+-------------------------------+-------------------------------------------+------+
-| RED    | mac       | umac-64-etm@openssh.com       | client MACs (built-in default)            | [1]  |
-| RED    | mac       | hmac-sha1                     | client MACs (built-in default)            | [2]  |
+| RED    | kex       | curve25519-sha256             | client KexAlgorithms (built-in default)   | [1]  |
+| RED    | mac       | umac-64-etm@openssh.com       | client MACs (built-in default)            | [2]  |
+| RED    | mac       | hmac-sha1                     | client MACs (built-in default)            | [3]  |
+| RED    | key       | ssh-ed25519 256 bit           | /home/user/.ssh/id_ed25519.pub user key   | [4]  |
 +--------+-----------+-------------------------------+-------------------------------------------+------+
-| YELLOW | kex       | sntrup761x25519-sha512        | client KexAlgorithms (built-in default)   | [3]  |
-| YELLOW | kex       | curve25519-sha256             | client KexAlgorithms (built-in default)   | [4]  |
-| YELLOW | cipher    | chacha20-poly1305@openssh.com | client Ciphers (built-in default)         | [5]  |
-| YELLOW | key       | ssh-ed25519 256 bit           | /home/user/.ssh/id_ed25519.pub user key   | [6]  |
+| YELLOW | kex       | sntrup761x25519-sha512        | client KexAlgorithms (built-in default)   | [5]  |
+| YELLOW | cipher    | chacha20-poly1305@openssh.com | client Ciphers (built-in default)         | [6]  |
 +--------+-----------+-------------------------------+-------------------------------------------+------+
 | GREEN  | kex       |                               | client: post-quantum key exchange offered |      |
 +--------+-----------+-------------------------------+-------------------------------------------+------+
-[1] Prefer hmac-sha2-512-etm@openssh.com.
-[2] Remove hmac-sha1 from MACs.
-[3] sntrup761 is a post-quantum hybrid, but neither NIST, BSI nor CNSA 2.0 approves it. Prefer mlkem768x25519-sha256 (OpenSSH >= 9.9).
-[4] Put mlkem768x25519-sha256 first in KexAlgorithms (OpenSSH >= 9.9), or remove the KexAlgorithms line to use the default of current OpenSSH.
-[5] ChaCha20-Poly1305 is approved by neither NIST, BSI nor CNSA 2.0. Prefer aes256-gcm@openssh.com.
-[6] Not quantum-resistant. Plan the migration to post-quantum signatures (e.g. ssh-mldsa44-ed25519 host and user keys where clients support them).
+[1] NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Put mlkem768x25519-sha256 first in KexAlgorithms (OpenSSH >= 9.9) and remove this method once all peers support it; ecdh-sha2-nistp384 is the interim fallback.
+[2] Prefer hmac-sha2-512-etm@openssh.com.
+[3] Remove hmac-sha1 from MACs.
+[4] NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step. Keep hardware-backed sk- keys until a post-quantum hardware key is available; do not replace them with a key file.
+[5] sntrup761 is a post-quantum hybrid, but neither NIST, BSI nor CNSA 2.0 approves it. Prefer mlkem768x25519-sha256 (OpenSSH >= 9.9).
+[6] ChaCha20-Poly1305 is approved by neither NIST, BSI nor CNSA 2.0. Prefer aes256-gcm@openssh.com.
 
-summary: 11 green, 75 yellow, 4 red, 7 info, 1 skipped, 0 not found, 0 failed
+summary: 15 green, 42 yellow, 37 red, 7 info, 1 skipped, 0 not found, 0 failed
 ```
 
 Findings are grouped by rating, red first, and each hint is printed once below the table. Green findings are listed only with `--verbose`, except summaries.
@@ -124,11 +124,11 @@ A rating says whether an algorithm conforms to the guidance of the selected prof
 
 | Profile | Based on |
 |---|---|
-| `nist` (default) | NIST IR 8547 (final, October 2026), NIST SP 800-131A Rev. 2 |
+| `nist` (default) | NIST Cryptographic Algorithm Transitions (as of 2026-12-30), NIST IR 8547 (final, October 2026), NIST SP 800-131A Rev. 2 |
 | `bsi` | BSI TR-02102-1 and TR-02102-4 (version 2026-01) |
 | `cnsa2` | NSA CNSA 2.0 advisory (2022) and CNSA 2.0 FAQ (Ver. 2.2, October 2026) |
 
-Examples: AES-128 is green under `nist` and `bsi`, but yellow under `cnsa2`, which requires AES-256. RSA-2048 keys are yellow under `nist`, but red under `bsi` (minimum 3000 bits) and `cnsa2` (minimum 3072 bits).
+Examples: AES-128 is green under `nist` and `bsi`, but yellow under `cnsa2`, which requires AES-256. RSA-2048 keys are yellow under `nist`, but red under `bsi` (minimum 3000 bits) and `cnsa2` (minimum 3072 bits). X25519, P-256 and Ed25519 are red under `nist` and `cnsa2`, but yellow under `bsi`: NIST deprecated curves smaller than 384 bits on 2026-12-30 and disallows them after 2027.
 
 ## What it does not do
 

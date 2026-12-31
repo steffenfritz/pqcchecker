@@ -32,7 +32,7 @@ func TestGroups(t *testing.T) {
 		{
 			name: "configured groups", answers: openssl41(t, prog), profile: rules.NIST,
 			value:      "X25519MLKEM768:X25519:prime256v1",
-			want:       []string{"X25519MLKEM768:green", "X25519:yellow", "prime256v1:yellow"},
+			want:       []string{"X25519MLKEM768:green", "X25519:red", "prime256v1:red"},
 			configured: checks.Yes,
 		},
 		{
@@ -42,10 +42,16 @@ func TestGroups(t *testing.T) {
 			configured: checks.Yes,
 		},
 		{
+			name: "configured groups under bsi", answers: openssl41(t, prog), profile: rules.BSI,
+			value:      "X25519MLKEM768:X25519",
+			want:       []string{"X25519MLKEM768:green", "X25519:yellow"},
+			configured: checks.Yes,
+		},
+		{
 			name: "library default groups", answers: openssl41(t, prog), profile: rules.NIST,
 			value: "",
-			want: []string{"X25519MLKEM768:green", "SecP256r1MLKEM768:green", "curveSM2MLKEM768:green", "x25519:yellow",
-				"secp256r1:yellow", "x448:yellow", "secp384r1:yellow", "secp521r1:yellow", "curveSM2:yellow",
+			want: []string{"X25519MLKEM768:green", "SecP256r1MLKEM768:green", "curveSM2MLKEM768:green", "x25519:red",
+				"secp256r1:red", "x448:red", "secp384r1:yellow", "secp521r1:yellow", "curveSM2:red",
 				"ffdhe2048:yellow", "ffdhe3072:yellow"},
 			configured: checks.No,
 		},
@@ -62,14 +68,14 @@ func TestGroups(t *testing.T) {
 			name: "OpenSSL 3.5 group list syntax", answers: openssl41(t, prog), profile: rules.NIST,
 			value: "?*SecP384r1MLKEM1024 / DEFAULT:-ffdhe2048",
 			want: []string{"SecP384r1MLKEM1024:green", "X25519MLKEM768:green", "SecP256r1MLKEM768:green", "curveSM2MLKEM768:green",
-				"x25519:yellow", "secp256r1:yellow", "x448:yellow", "secp384r1:yellow", "secp521r1:yellow", "curveSM2:yellow",
+				"x25519:red", "secp256r1:red", "x448:red", "secp384r1:yellow", "secp521r1:yellow", "curveSM2:red",
 				"ffdhe3072:yellow"},
 			configured: checks.Yes,
 		},
 		{
 			name: "duplicates and Postfix separators", answers: openssl41(t, prog), profile: rules.NIST,
 			value:      "X25519, x25519 P-256 secp256r1",
-			want:       []string{"X25519:yellow", "P-256:yellow"},
+			want:       []string{"X25519:red", "P-256:red"},
 			configured: checks.Yes,
 		},
 		{
@@ -81,7 +87,7 @@ func TestGroups(t *testing.T) {
 		{
 			name: "ignorable group not supported", answers: libressl(t, prog, "3.3.6"), profile: rules.NIST,
 			value:      "?X25519MLKEM768:X25519",
-			want:       []string{"X25519MLKEM768:green", "X25519:yellow"},
+			want:       []string{"X25519MLKEM768:green", "X25519:red"},
 			configured: checks.Yes,
 			check: func(t *testing.T, fs []checks.Finding) {
 				if fs[0].Supported != checks.No || fs[0].Effective != checks.No {
@@ -95,7 +101,7 @@ func TestGroups(t *testing.T) {
 		{
 			name: "unknown group name", answers: openssl41(t, prog), profile: rules.NIST,
 			value:      "X25519:nosuchgroup",
-			want:       []string{"X25519:yellow", "nosuchgroup:info"},
+			want:       []string{"X25519:red", "nosuchgroup:info"},
 			configured: checks.Yes,
 		},
 	}
@@ -144,10 +150,12 @@ func TestSummary(t *testing.T) {
 		{"best post-quantum group under cnsa2", openssl41(t, prog), rules.CNSA2,
 			[]string{"X25519MLKEM768", "SecP384r1MLKEM1024"}, both, rules.Green, "post-quantum key exchange offered", false},
 		{"TLS 1.3 disabled", openssl41(t, prog), rules.NIST,
-			[]string{"X25519MLKEM768", "x25519"}, []string{"TLSv1.2"}, rules.Yellow, "TLS 1.3 is disabled", true},
+			[]string{"X25519MLKEM768", "x25519"}, []string{"TLSv1.2"}, rules.Red, "TLS 1.3 is disabled", true},
 		{"library too old", libressl(t, prog, "3.3.6"), rules.NIST,
-			[]string{"X25519MLKEM768", "x25519"}, both, rules.Yellow, "does not support X25519MLKEM768", true},
+			[]string{"X25519MLKEM768", "x25519"}, both, rules.Red, "does not support X25519MLKEM768", true},
 		{"classical only", openssl41(t, prog), rules.NIST,
+			[]string{"x25519", "secp256r1"}, both, rules.Red, "no post-quantum key exchange offered", true},
+		{"classical only under bsi", openssl41(t, prog), rules.BSI,
 			[]string{"x25519", "secp256r1"}, both, rules.Yellow, "no post-quantum key exchange offered", true},
 		{"classical only under cnsa2", openssl41(t, prog), rules.CNSA2,
 			[]string{"x25519"}, both, rules.Red, "no post-quantum key exchange offered", true},
@@ -199,11 +207,11 @@ func TestLibtlsGroups(t *testing.T) {
 		want    []string // algorithm:rating; nil = unknown
 	}{
 		{"LibreSSL 4.4", libressl(t, prog, "4.4.0"), rules.NIST,
-			[]string{"X25519MLKEM768:green", "x25519:yellow", "secp256r1:yellow", "secp384r1:yellow"}},
+			[]string{"X25519MLKEM768:green", "x25519:red", "secp256r1:red", "secp384r1:yellow"}},
 		{"LibreSSL 4.4 under cnsa2", libressl(t, prog, "4.4.0"), rules.CNSA2,
 			[]string{"X25519MLKEM768:yellow", "x25519:red", "secp256r1:red", "secp384r1:yellow"}},
 		{"LibreSSL 4.3", libressl(t, prog, "4.3.0"), rules.NIST,
-			[]string{"x25519:yellow", "secp256r1:yellow", "secp384r1:yellow"}},
+			[]string{"x25519:red", "secp256r1:red", "secp384r1:yellow"}},
 		{"OpenSSL", openssl41(t, prog), rules.NIST, nil},
 		{"LibreSSL too old", libressl(t, prog, "2.9.0"), rules.NIST, nil},
 	}
