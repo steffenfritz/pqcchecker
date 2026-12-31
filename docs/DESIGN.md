@@ -37,17 +37,17 @@ Every finding gets one of these ratings. A rating says whether the algorithm con
 | Rating | Meaning | Examples (`nist` / differences in `bsi`, `cnsa2`) |
 |---|---|---|
 | 🟢 green | Meets the profile's long-term requirement: approved post-quantum or hybrid with an approved post-quantum part, or a symmetric/hash algorithm the profile approves | `mlkem768x25519-sha256`, TLS `X25519MLKEM768`, ML-DSA, AES-128/256, HMAC-SHA-256/512 (cnsa2: only ML-KEM-1024, ML-DSA-87, AES-256, SHA-384/512) |
-| 🟡 yellow | Accepted by the profile today, but quantum-vulnerable or not the profile's long-term choice; also post-quantum methods the profile does not approve | X25519/ECDH, ECDSA, Ed25519, RSA ≥ 3072, `chacha20-poly1305`, `umac-128`, `sntrup761x25519-sha512`, ML-DSA-44 under bsi/cnsa2 |
-| 🔴 red | Weak or deprecated, or below the profile's classical minimum | RSA < 2048, DH < 2048, DSA, SHA-1 (incl. HMAC-SHA-1), MD5, 3DES, SSH CBC ciphers, 64-bit MACs; bsi: RSA/DH < 3000; cnsa2: RSA/DH < 3072 and curves smaller than P-384 |
+| 🟡 yellow | Accepted by the profile today, but quantum-vulnerable or not the profile's long-term choice; also post-quantum methods the profile does not approve | ECDH and ECDSA on P-384/P-521, RSA ≥ 3072, `chacha20-poly1305`, `umac-128`, `sntrup761x25519-sha512`, ML-DSA-44 under bsi/cnsa2; bsi: also X25519, P-256, Ed25519 |
+| 🔴 red | Weak or deprecated, or below the profile's classical minimum | RSA < 2048, DH < 2048, DSA, SHA-1 (incl. HMAC-SHA-1), MD5, 3DES, SSH CBC ciphers, 64-bit MACs; nist: curves smaller than 384 bits (X25519, P-256, Ed25519), X448, TLS 1.2 RSA key transport; bsi: RSA/DH < 3000, TLS 1.2 RSA key transport; cnsa2: RSA/DH < 3072 and curves smaller than P-384 |
 | ⚪ info | Not rated or not determinable | unknown algorithm, unparsable config |
 
-The quotes behind every rating are recorded in the archived OpenSpec change `verify-rule-database` (design.md, audit log).
+The quotes behind every rating are recorded in the OpenSpec changes `verify-rule-database`, `add-tls-foundation` and `adopt-nist-transitions-2026-12` (design.md, audit log).
 
 ### Rating principles
 Ratings are derived from these principles, not maintained per algorithm:
 1. Contains ML-KEM, ML-DSA or SLH-DSA (also as part of a hybrid) at a level the profile approves → green.
-2. Classical asymmetric (RSA, ECC, DH) with sufficient key size → yellow.
-3. Classically weak algorithm or insufficient key size → red.
+2. Classical asymmetric (RSA, ECC, DH) that the profile still accepts at this key or curve size → yellow.
+3. Classically weak algorithm, insufficient key or curve size, or deprecated or disallowed by the profile → red.
 4. Unknown name: classify by name pattern (e.g. `mlkem*`, `*sha1*`). If no pattern matches → info. Never drop it.
 
 ### Additional rules
@@ -63,7 +63,7 @@ Official sources disagree. For example, CNSA 2.0 requires ML-KEM-1024, while NIS
 
 | Profile | Basis |
 |---|---|
-| `nist` (default) | NIST IR 8547 (final, October 2026), SP 800-131A Rev. 2 |
+| `nist` (default) | NIST Cryptographic Algorithm Transitions (as of 2026-12-30), NIST IR 8547 (final, October 2026), NIST SP 800-131A Rev. 2. The first supersedes the statuses and dates of the other two. |
 | `bsi` | BSI TR-02102-1 and TR-02102-4 (version 2026-01) |
 | `cnsa2` | NSA CNSA 2.0 advisory (2022) and CNSA 2.0 FAQ (Ver. 2.2, October 2026) |
 
@@ -292,6 +292,8 @@ Planned: `--format text|json|tsv|xml|pdf`, `--output <file>`, `--rules <file>` (
 4. NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA)
 5. NIST IR 8547 (Final, October 2026), "Transition to Post-Quantum Cryptography Standards": https://doi.org/10.6028/NIST.IR.8547
 6. NIST SP 800-131A Rev. 2 (March 2019), "Transitioning the Use of Cryptographic Algorithms and Key Lengths": https://doi.org/10.6028/NIST.SP.800-131Ar2 (Rev. 3 is still a draft)
+   - NIST, "Cryptographic Algorithm Transitions" (last updated 2026-12-30) supersedes the transition guidelines in 5 and 6. Status table: https://csrc.nist.gov/csrc/media/Projects/crypto-transitions/data/crypto-status.csv
+   - "USG Follow-Up Joint Statement on Post-Quantum Cryptography" (2026-12-30): https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/
 7. NSA, "Announcing the Commercial National Security Algorithm Suite 2.0" (PP-22-1338, 2022) and "CNSA Suite 2.0 and Quantum Computing FAQ" (PP-26-3194, Ver. 2.2, October 2026)
 8. BSI TR-02102 parts 1–4 (general, TLS, IPsec, SSH); parts 1 and 4 in version 2026-01 are the basis of profile `bsi`
 

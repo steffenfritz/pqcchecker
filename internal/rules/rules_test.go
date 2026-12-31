@@ -399,8 +399,8 @@ func TestOpenSSHRatings(t *testing.T) {
 		{SSHKex, "mlkem768nistp256-sha256", 0, Green, Green, Yellow, true},
 		{SSHKex, "sntrup761x25519-sha512", 0, Yellow, Yellow, Yellow, true},
 		{SSHKex, "sntrup761x25519-sha512@openssh.com", 0, Yellow, Yellow, Yellow, true},
-		{SSHKex, "curve25519-sha256", 0, Yellow, Yellow, Red, false},
-		{SSHKex, "ecdh-sha2-nistp256", 0, Yellow, Yellow, Red, false},
+		{SSHKex, "curve25519-sha256", 0, Red, Yellow, Red, false},
+		{SSHKex, "ecdh-sha2-nistp256", 0, Red, Yellow, Red, false},
 		{SSHKex, "ecdh-sha2-nistp384", 0, Yellow, Yellow, Yellow, false},
 		{SSHKex, "diffie-hellman-group14-sha256", 0, Yellow, Red, Red, false},
 		{SSHKex, "diffie-hellman-group16-sha512", 0, Yellow, Yellow, Yellow, false},
@@ -416,8 +416,8 @@ func TestOpenSSHRatings(t *testing.T) {
 		{SSHMAC, "hmac-sha1", 0, Red, Red, Red, false},
 		{SSHMAC, "umac-64@openssh.com", 0, Red, Red, Red, false},
 		{SSHSig, "ssh-mldsa44-ed25519", 0, Green, Yellow, Yellow, true},
-		{SSHSig, "ssh-ed25519", 0, Yellow, Yellow, Red, false},
-		{SSHSig, "ecdsa-sha2-nistp256-cert-v01@openssh.com", 0, Yellow, Yellow, Red, false},
+		{SSHSig, "ssh-ed25519", 0, Red, Yellow, Red, false},
+		{SSHSig, "ecdsa-sha2-nistp256-cert-v01@openssh.com", 0, Red, Yellow, Red, false},
 		{SSHSig, "ecdsa-sha2-nistp384", 0, Yellow, Yellow, Yellow, false},
 		{SSHSig, "rsa-sha2-512", 0, Yellow, Yellow, Yellow, false},
 		{SSHSig, "ssh-rsa", 0, Red, Red, Red, false},
@@ -427,7 +427,8 @@ func TestOpenSSHRatings(t *testing.T) {
 		{SSHKey, "ssh-rsa", 3000, Yellow, Yellow, Red, false},
 		{SSHKey, "ssh-rsa", 3072, Yellow, Yellow, Yellow, false},
 		{SSHKey, "ssh-mldsa44-ed25519", 0, Green, Yellow, Yellow, true},
-		{SSHKey, "ssh-ed25519", 256, Yellow, Yellow, Red, false},
+		{SSHKey, "ssh-ed25519", 256, Red, Yellow, Red, false},
+		{SSHKey, "ecdsa-sha2-nistp256", 256, Red, Yellow, Red, false},
 		{SSHKey, "ecdsa-sha2-nistp521", 521, Yellow, Yellow, Yellow, false},
 		{SSHKey, "ssh-dss", 1024, Red, Red, Red, false},
 	}
@@ -436,6 +437,43 @@ func TestOpenSSHRatings(t *testing.T) {
 			r := db.Lookup(tt.ctx, tt.name, tt.keySize, p)
 			if r.Rating != want || r.PQ != tt.pq {
 				t.Errorf("%s %s %s: rating %q pq %v, want %q pq %v", tt.ctx, tt.name, p, r.Rating, r.PQ, want, tt.pq)
+			}
+		}
+	}
+}
+
+// Spec "Hints for deprecated elliptic curves": every name NIST deprecates for
+// its curve size says so under every profile and names the way out.
+func TestSmallCurveHints(t *testing.T) {
+	db, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		ctx     Context
+		name    string
+		keySize int
+		want    []string
+	}{
+		{SSHKex, "curve25519-sha256", 0, []string{"mlkem768x25519-sha256", "ecdh-sha2-nistp384"}},
+		{SSHKex, "ecdh-sha2-nistp256", 0, []string{"mlkem768x25519-sha256", "ecdh-sha2-nistp384"}},
+		{TLSGroup, "X25519", 0, []string{"X25519MLKEM768", "secp384r1"}},
+		{TLSGroup, "secp256r1", 0, []string{"X25519MLKEM768", "secp384r1"}},
+		{TLSGroup, "brainpoolP256r1", 0, []string{"X25519MLKEM768", "secp384r1"}},
+		{TLSGroup, "curveSM2", 0, []string{"X25519MLKEM768", "secp384r1"}},
+		{SSHSig, "ssh-ed25519", 0, []string{"ssh-mldsa44-ed25519", "ecdsa-sha2-nistp384"}},
+		{SSHKey, "ssh-ed25519", 256, []string{"ssh-mldsa44-ed25519", "ecdsa-sha2-nistp384"}},
+		{X509Sig, "id-Ed25519", 0, []string{"ML-DSA", "P-384"}},
+		{X509Key, "id-Ed25519", 256, []string{"ML-DSA", "P-384"}},
+		{X509Key, "id-ecPublicKey", 256, []string{"ML-DSA", "P-384"}},
+	}
+	for _, tt := range tests {
+		for _, p := range Profiles {
+			hint := db.Lookup(tt.ctx, tt.name, tt.keySize, p).Hint
+			for _, want := range append(tt.want, "NIST", "disallowed after 2027") {
+				if !strings.Contains(hint, want) {
+					t.Errorf("%s %s %s: hint %q does not contain %q", tt.ctx, tt.name, p, hint, want)
+				}
 			}
 		}
 	}

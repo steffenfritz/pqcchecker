@@ -55,7 +55,7 @@ func TestServerAndClientAlgorithms(t *testing.T) {
 		profile                      rules.Profile
 		mlkem, curve, chacha, sntrup rules.Rating
 	}{
-		{rules.NIST, rules.Green, rules.Yellow, rules.Yellow, rules.Yellow},
+		{rules.NIST, rules.Green, rules.Red, rules.Yellow, rules.Yellow},
 		{rules.BSI, rules.Green, rules.Yellow, rules.Yellow, rules.Yellow},
 		{rules.CNSA2, rules.Yellow, rules.Red, rules.Yellow, rules.Yellow},
 	}
@@ -136,12 +136,15 @@ func TestSummary(t *testing.T) {
 		wantRating rules.Rating
 		wantReason string
 		wantHint   bool
+		profile    rules.Profile
 	}{
-		{"pq offered", "mlkem768x25519-sha256,curve25519-sha256", rules.Green, "server: post-quantum key exchange offered", false},
-		{"pq outside the profile", "sntrup761x25519-sha512,curve25519-sha256", rules.Yellow, "server: post-quantum key exchange offered", false},
-		{"classical only", "curve25519-sha256,ecdh-sha2-nistp256", rules.Yellow, "server: no post-quantum key exchange offered", true},
-		{"only weak", "diffie-hellman-group1-sha1", rules.Red, "server: no post-quantum key exchange offered", true},
-		{"list unknown", "", rules.Info, "server: key exchange list unknown", false},
+		{"pq offered", "mlkem768x25519-sha256,curve25519-sha256", rules.Green, "server: post-quantum key exchange offered", false, rules.NIST},
+		{"pq outside the profile", "sntrup761x25519-sha512,curve25519-sha256", rules.Yellow, "server: post-quantum key exchange offered", false, rules.NIST},
+		{"classical only", "curve25519-sha256,ecdh-sha2-nistp256", rules.Red, "server: no post-quantum key exchange offered", true, rules.NIST},
+		{"classical only under bsi", "curve25519-sha256,ecdh-sha2-nistp256", rules.Yellow, "server: no post-quantum key exchange offered", true, rules.BSI},
+		{"classical only under cnsa2", "curve25519-sha256,ecdh-sha2-nistp256", rules.Red, "server: no post-quantum key exchange offered", true, rules.CNSA2},
+		{"only weak", "diffie-hellman-group1-sha1", rules.Red, "server: no post-quantum key exchange offered", true, rules.NIST},
+		{"list unknown", "", rules.Info, "server: key exchange list unknown", false, rules.NIST},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -151,7 +154,7 @@ func TestSummary(t *testing.T) {
 			} else {
 				run[sshdBin+" -T"] = fakeResult{out: "kexalgorithms " + tt.kex + "\n"}
 			}
-			fs := runChecker(t, baseFS(nil), "", run, rules.NIST)
+			fs := runChecker(t, baseFS(nil), "", run, tt.profile)
 			s := one(t, fs, "server:", "")
 			if !s.Summary {
 				t.Error("summary finding not marked as summary")
@@ -365,7 +368,7 @@ func TestIdentityFiles(t *testing.T) {
 		profile    rules.Profile
 		p256, ed25 rules.Rating
 	}{
-		{rules.NIST, rules.Yellow, rules.Yellow},
+		{rules.NIST, rules.Red, rules.Red},
 		{rules.BSI, rules.Yellow, rules.Yellow},
 		{rules.CNSA2, rules.Red, rules.Red},
 	}

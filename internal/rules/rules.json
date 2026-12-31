@@ -1,8 +1,8 @@
 {
   "meta": {
     "schema_version": 1,
-    "rules_version": "2026.12.3",
-    "published": "2026-12-06",
+    "rules_version": "2026.12.4",
+    "published": "2026-12-31",
     "sources": {
       "ir8547": "NIST IR 8547 (Final), Transition to Post-Quantum Cryptography Standards, October 2026, https://doi.org/10.6028/NIST.IR.8547",
       "sp800-131a": "NIST SP 800-131A Rev. 2, Transitioning the Use of Cryptographic Algorithms and Key Lengths, March 2019, https://doi.org/10.6028/NIST.SP.800-131Ar2",
@@ -18,7 +18,9 @@
       "rfc10024": "RFC 10024, Post-Quantum Hybrid ECDHE-MLKEM Key Agreement for TLSv1.3, August 2026, https://www.rfc-editor.org/rfc/rfc10024",
       "openssl": "OpenSSL CHANGES.md (3.5.0, 4.0.0) and ssl/t1_lib.c TLS_DEFAULT_GROUP_LIST, https://github.com/openssl/openssl",
       "libressl": "LibreSSL portable ChangeLog (4.3.0, 4.4.0) and OpenBSD lib/libssl/t1_lib.c (commit 11445a2c10), https://github.com/libressl/portable",
-      "rfc8314": "RFC 8314, Cleartext Considered Obsolete: Use of Transport Layer Security (TLS) for Email Submission and Access, January 2018, https://www.rfc-editor.org/rfc/rfc8314"
+      "rfc8314": "RFC 8314, Cleartext Considered Obsolete: Use of Transport Layer Security (TLS) for Email Submission and Access, January 2018, https://www.rfc-editor.org/rfc/rfc8314",
+      "nist-transitions": "NIST, Cryptographic Algorithm Transitions, last updated 2026-12-30, https://csrc.nist.gov/csrc/media/Projects/crypto-transitions/data/crypto-status.csv",
+      "usg-pqc-2026-12-30": "ODNI, ONCD, NSA, CISA and NIST, USG Follow-Up Joint Statement on Post-Quantum Cryptography, 2026-12-30, https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/"
     }
   },
   "algorithms": [
@@ -111,13 +113,13 @@
         ]
       },
       "rating": {
-        "nist": "yellow",
+        "nist": "red",
         "bsi": "yellow",
         "cnsa2": "red"
       },
-      "hint": "ssh-kex-add-pq",
+      "hint": "ec-small-kex",
       "sources": [
-        "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-1",
         "cnsa2-faq",
         "bsi-tr-02102-2"
@@ -137,13 +139,14 @@
         ]
       },
       "rating": {
-        "nist": "yellow",
+        "nist": "red",
         "bsi": "yellow",
         "cnsa2": "red"
       },
-      "hint": "ssh-kex-add-pq",
+      "hint": "ec-small-kex",
       "sources": [
-        "ir8547",
+        "nist-transitions",
+        "usg-pqc-2026-12-30",
         "bsi-tr-02102-4",
         "cnsa2-faq",
         "sp800-52r2",
@@ -169,6 +172,7 @@
       "hint": "ssh-kex-add-pq",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-4",
         "cnsa2-faq",
         "sp800-52r2",
@@ -191,6 +195,7 @@
       "hint": "kex-dh-min",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-1",
         "cnsa2-faq",
         "cnsa2"
@@ -210,6 +215,7 @@
       "hint": "ssh-kex-add-pq",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-4",
         "cnsa2"
       ]
@@ -441,13 +447,14 @@
         ]
       },
       "rating": {
-        "nist": "yellow",
+        "nist": "red",
         "bsi": "yellow",
         "cnsa2": "red"
       },
-      "hint": "ssh-sig-migrate-pq",
+      "hint": "ec-small-sig",
       "sources": [
-        "ir8547",
+        "nist-transitions",
+        "usg-pqc-2026-12-30",
         "cnsa2-faq",
         "bsi-tr-02102-4"
       ]
@@ -467,6 +474,7 @@
       "hint": "ssh-sig-migrate-pq",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "cnsa2-faq",
         "bsi-tr-02102-4"
       ]
@@ -490,6 +498,7 @@
       },
       "sources": [
         "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-2"
       ],
       "rating": "yellow",
@@ -579,6 +588,7 @@
         }
       ],
       "sources": [
+        "nist-transitions",
         "sp800-131a",
         "ir8547",
         "bsi-tr-02102-1",
@@ -628,13 +638,14 @@
         ]
       },
       "rating": {
-        "nist": "yellow",
+        "nist": "red",
         "bsi": "yellow",
         "cnsa2": "red"
       },
-      "hint": "ssh-sig-migrate-pq",
+      "hint": "ec-small-sig",
       "sources": [
-        "ir8547",
+        "nist-transitions",
+        "usg-pqc-2026-12-30",
         "cnsa2-faq"
       ]
     },
@@ -653,6 +664,7 @@
       "hint": "ssh-sig-migrate-pq",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "cnsa2-faq"
       ]
     },
@@ -789,10 +801,14 @@
           "X448"
         ]
       },
-      "rating": "yellow",
-      "hint": "tls-group-add-pq",
+      "rating": {
+        "nist": "red",
+        "bsi": "yellow",
+        "cnsa2": "yellow"
+      },
+      "hint": "x448-kex",
       "sources": [
-        "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-1",
         "cnsa2-faq"
       ]
@@ -807,13 +823,13 @@
         ]
       },
       "rating": {
-        "nist": "yellow",
+        "nist": "red",
         "bsi": "yellow",
         "cnsa2": "red"
       },
-      "hint": "tls-group-add-pq",
+      "hint": "ec-small-kex",
       "sources": [
-        "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-2",
         "cnsa2-faq"
       ]
@@ -833,6 +849,7 @@
       "hint": "tls-group-add-pq",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-2",
         "cnsa2-faq"
       ]
@@ -846,12 +863,13 @@
         ]
       },
       "rating": {
-        "nist": "yellow",
+        "nist": "red",
         "bsi": "yellow",
         "cnsa2": "red"
       },
-      "hint": "tls-group-drop-unapproved",
+      "hint": "ec-small-kex",
       "sources": [
+        "nist-transitions",
         "bsi-tr-02102-1",
         "cnsa2-faq"
       ]
@@ -872,6 +890,7 @@
       "hint": "kex-dh-min",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-1",
         "bsi-tr-02102-2",
         "cnsa2"
@@ -892,6 +911,7 @@
       "hint": "tls-group-add-pq",
       "sources": [
         "ir8547",
+        "nist-transitions",
         "bsi-tr-02102-2",
         "cnsa2"
       ]
@@ -1035,12 +1055,13 @@
         ]
       },
       "rating": {
-        "nist": "yellow",
+        "nist": "red",
         "bsi": "red",
         "cnsa2": "yellow"
       },
       "hint": "tls-cipher-rsa-kt",
       "sources": [
+        "nist-transitions",
         "sp800-52r2",
         "bsi-tr-02102-2",
         "cnsa2-faq"
@@ -1186,11 +1207,11 @@
           "min": 256,
           "max": 383,
           "rating": {
-            "nist": "yellow",
+            "nist": "red",
             "bsi": "yellow",
             "cnsa2": "red"
           },
-          "hint": "ssh-sig-migrate-pq"
+          "hint": "ec-small-sig"
         },
         {
           "min": 384,
@@ -1199,7 +1220,8 @@
         }
       ],
       "sources": [
-        "ir8547",
+        "nist-transitions",
+        "usg-pqc-2026-12-30",
         "bsi-tr-02102-1",
         "cnsa2-faq"
       ]
@@ -1215,7 +1237,8 @@
       "rating": "yellow",
       "hint": "ssh-sig-migrate-pq",
       "sources": [
-        "ir8547"
+        "ir8547",
+        "nist-transitions"
       ]
     },
     {
@@ -1229,7 +1252,8 @@
       "rating": "yellow",
       "hint": "ssh-sig-migrate-pq",
       "sources": [
-        "ir8547"
+        "ir8547",
+        "nist-transitions"
       ]
     },
     {
@@ -1600,9 +1624,6 @@
     "kex-mlkem-level": {
       "default": "ML-KEM-512 is post-quantum, but BSI and CNSA 2.0 ask for ML-KEM-768 or ML-KEM-1024 in hybrid use. Prefer X25519MLKEM768 or SecP384r1MLKEM1024."
     },
-    "tls-group-drop-unapproved": {
-      "default": "This group is approved by none of NIST, BSI or CNSA 2.0. Prefer a hybrid ML-KEM group or P-384."
-    },
     "tls-enable-13": {
       "default": "TLS 1.2 cannot use a post-quantum key exchange. Enable TLS 1.3 and prefer it (BSI recommends TLS 1.2 only until the end of 2031)."
     },
@@ -1613,7 +1634,7 @@
       "default": "TLS 1.2 cipher suites always use a classical key exchange. Prefer TLS 1.3 with a hybrid ML-KEM group; keep TLS 1.2 suites with ECDHE and AES-GCM only."
     },
     "tls-cipher-rsa-kt": {
-      "default": "RSA key transport has no forward secrecy and BSI does not recommend it. Use ECDHE cipher suites."
+      "default": "RSA key transport has no forward secrecy. NIST disallows it and BSI does not recommend it. Use ECDHE cipher suites."
     },
     "tls-cipher-drop-weak": {
       "default": "Remove cipher suites with SHA-1, MD5, 3DES, RC4, DSS, GOST, NULL or anonymous key exchange (e.g. add !SHA1:!3DES:!RC4:!aNULL:!eNULL:!DSS)."
@@ -1622,10 +1643,23 @@
       "default": "CCM_8 has a 64-bit authentication tag. Prefer TLS_AES_256_GCM_SHA384."
     },
     "x509-ec-small": {
-      "default": "Use a certificate key on a curve of at least 256 bits (CNSA 2.0: P-384)."
+      "default": "Use a certificate key on a curve of at least 384 bits (P-384)."
     },
     "mail-enable-tls": {
       "default": "TLS is disabled, so every message is readable on the network path. Enable TLS (Postfix: smtpd_tls_security_level = may with a server certificate, smtp_tls_security_level = may for outgoing mail)."
+    },
+    "ec-small-kex": {
+      "default": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Offer a hybrid ML-KEM key exchange first and remove this one once all peers support the hybrid; P-384 is the interim fallback.",
+      "ssh-kex": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Put mlkem768x25519-sha256 first in KexAlgorithms (OpenSSH >= 9.9) and remove this method once all peers support it; ecdh-sha2-nistp384 is the interim fallback.",
+      "tls-group": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Put X25519MLKEM768 first in the TLS groups (OpenSSL >= 3.5, LibreSSL >= 4.3; needs TLS 1.3) and remove this group once all peers support it; secp384r1 is the interim fallback."
+    },
+    "ec-small-sig": {
+      "default": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Migrate to ML-DSA; use P-384 where that is not possible yet.",
+      "ssh-sig": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step.",
+      "ssh-key": "NIST: curves smaller than 384 bits are deprecated since 2026-12-30 and disallowed after 2027. Use ssh-mldsa44-ed25519 where all peers support it, otherwise ecdsa-sha2-nistp384 as an interim step."
+    },
+    "x448-kex": {
+      "default": "NIST disallows elliptic-curve Diffie-Hellman outside SP 800-56A, which does not specify X448. Put X25519MLKEM768 first in the TLS groups (OpenSSL >= 3.5, LibreSSL >= 4.3; needs TLS 1.3) and remove this group once all peers support it; secp384r1 is the interim fallback."
     }
   }
 }
